@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inatlos Universe — آزمایشگاه مجازی شیمی</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- صفحه خوش‌آمدگویی -->
+  <section id="splashScreen" class="splash-screen" aria-label="صفحه خوش‌آمدگویی">
+    <div class="splash-center">
+      <h1 id="welcomeTitle" class="welcome-script" dir="ltr">Welcome to Inatlos Universe</h1>
+      <p class="splash-subtitle">آزمایشگاه جامع و تعاملی شیمی</p>
+    </div>
+    <button id="enterLabBtn" class="enter-lab-btn" type="button">
+      ورود به آزمایشگاه شیمی
+    </button>
+  </section>
+
+  <!-- پوسته اصلی آزمایشگاه -->
+  <div id="labApp" class="lab-app hidden">
+    <header class="lab-header">
+      <div class="brand-wrap">
+        <span class="brand-script-sm" dir="ltr">Inatlos Universe</span>
+        <div>
+          <h1>آزمایشگاه مجازی شیمی</h1>
+          <p>ساختار اتمی و شبکه یونی، ساختار لوئیس و هندسه سه‌بعدی، شیمی آلی، واکنش‌ها و موازنه، استوکیومتری و جدول تناوبی</p>
+        </div>
+      </div>
+
+      <div class="global-anim-controls" aria-label="کنترل سرعت و توقف پویانمایی">
+        <label for="animSpeedSelect">سرعت پویانمایی:</label>
+        <select id="animSpeedSelect" dir="ltr">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+          <option value="2.5">2.5×</option>
+          <option value="3">3×</option>
+        </select>
+        <button id="togglePauseAnimBtn" class="secondary-btn" type="button">توقف پویانمایی</button>
+      </div>
+    </header>
+
+    <!-- نوار تب‌های اصلی -->
+    <nav class="main-nav" role="tablist" aria-label="ماژول‌های اصلی آزمایشگاه">
+      <button class="nav-btn" data-tab="atom-model" data-uses-3d="true" type="button" role="tab">اتم — مدل سه‌بعدی</button>
+      <button class="nav-btn" data-tab="ion-lattice" data-uses-3d="true" type="button" role="tab">یون و شبکه بلوری</button>
+      <button class="nav-btn" data-tab="lewis-molecules" data-uses-3d="true" type="button" role="tab">ساختار لوئیس و مولکول سه‌بعدی</button>
+      <button class="nav-btn" data-tab="organic-c20" data-uses-3d="true" type="button" role="tab">شیمی آلی</button>
+      <button class="nav-btn" data-tab="reactions-balance" data-uses-3d="false" type="button" role="tab">واکنش‌ها و موازنه</button>
+      <button class="nav-btn active" data-tab="stoichiometry-lab" data-uses-3d="false" type="button" role="tab">استوکیومتری</button>
+      <button class="nav-btn" data-tab="periodic-tables" data-uses-3d="false" type="button" role="tab">جدول تناوبی و روندها</button>
+    </nav>
+
+    <main class="lab-main">
+      <!-- ==================== ماژول ۱A: مدل سه‌بعدی اتم ==================== -->
+      <section id="tab-atom-model" class="tab-panel" role="tabpanel" dir="ltr">
+        <div class="two-col-grid">
+          <div class="panel-card">
+            <div class="card-head">
+              <div>
+                <h2>3D Atomic Model</h2>
+                <p>نمایش سه‌بعدی آرایش الکترونی: الکترون‌ها در زیرلایه‌های s، p، d و f کنار هم قرار می‌گیرند. مدل کاسه‌ای شفاف و مدل ابر الکترونی شرودینگر.</p>
+              </div>
+              <span class="badge">ATOM MODEL</span>
+            </div>
+
+            <div id="bowl-scene-container" class="scene-viewport" style="height:430px">
+              <div id="bowlLoading">در حال آماده‌سازی مدل سه‌بعدی اتم...</div>
+            </div>
+
+            <div class="controls-row" style="margin-top:0.8rem">
+              <div class="field-group">
+                <label for="bowlElementSelect">انتخاب عنصر</label>
+                <select id="bowlElementSelect"></select>
+              </div>
+              <div class="field-group">
+                <label for="atomViewModeSelect">نحوه نمایش</label>
+                <select id="atomViewModeSelect">
+                  <option value="bowl">مدل کاسه‌ای — آرایش الکترونی (s, p, d, f)</option>
+                  <option value="cloud">مدل ابر الکترونی — شرودینگر</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toolbar-row">
+              <button id="resetBowlCameraBtn" class="secondary-btn" type="button">بازنشانی زاویه دید</button>
+              <button id="toggleBowlLabelsBtn" class="secondary-btn" type="button">نمایش / پنهان‌کردن برچسب‌ها</button>
+              <button id="toggleBowlElectronsBtn" class="secondary-btn" type="button">نمایش / پنهان‌کردن الکترون‌ها</button>
+            </div>
+
+            <div id="atomModeNote" class="nice-info-box"></div>
+          </div>
+
+          <aside class="panel-card">
+            <h3>اطلاعات اتم</h3>
+            <div class="info-list">
+              <div class="info-item"><span>عنصر و عدد اتمی:</span><strong id="bowlInfoSymbolZ">Na — سدیم (Z = 11)</strong></div>
+              <div class="info-item"><span>تعداد الکترون‌ها:</span><strong id="bowlInfoElectrons">11 الکترون</strong></div>
+              <div class="info-item"><span>تعداد لایه‌های فعال:</span><strong id="bowlInfoShellCount">3 لایه فعال</strong></div>
+              <div class="info-item"><span>آرایش زیرلایه‌ای:</span><strong id="bowlInfoConfig" dir="ltr">1s² 2s² 2p⁶ 3s¹</strong></div>
+              <div class="info-item"><span>شعاع اتمی:</span><strong id="bowlInfoRadius">190 pm</strong></div>
+              <div class="info-item"><span>آرایش گاز نجیب:</span><strong id="bowlInfoNobleGas" dir="ltr">[Ne] 3s¹</strong></div>
+            </div>
+            <h3 style="margin-top:1rem">توزیع الکترون در زیرلایه‌ها</h3>
+            <div class="subshell-legend">
+              <span class="subshell-chip sub-s">s</span>
+              <span class="subshell-chip sub-p">p</span>
+              <span class="subshell-chip sub-d">d</span>
+              <span class="subshell-chip sub-f">f</span>
+            </div>
+            <div id="bowlSubshellBreakdownList" class="subshell-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== ماژول ۱B: یون و شبکه بلوری ==================== -->
+      <section id="tab-ion-lattice" class="tab-panel" role="tabpanel" dir="ltr">
+        <div class="panel-card">
+          <div class="card-head">
+            <div>
+              <h2>Ion Formation &amp; Crystal Lattice</h2>
+              <p>فلز با از دست دادن الکترون‌های بیرونی و کاهش شعاع به آرایش گاز نجیب قبلی می‌رسد؛ نافلز با گرفتن الکترون و افزایش شعاع به آرایش گاز نجیب بعدی می‌رسد؛ سپس دو یون به شبکه بلوری تبدیل می‌شوند.</p>
+            </div>
+            <span id="latticeStageBadge" class="badge">مرحله ۱: تشکیل یون و تغییر شعاع</span>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-group">
+              <label for="ionElementSelect">انتخاب عنصر</label>
+              <select id="ionElementSelect"></select>
+            </div>
+            <div class="field-group">
+              <label for="latticePairSelect">ترکیب‌های یونی این عنصر</label>
+              <select id="latticePairSelect"></select>
+            </div>
+          </div>
+
+          <div class="btn-row wrap">
+            <button id="replayIonFormationBtn" class="secondary-btn" type="button">پخش دوباره تشکیل یون</button>
+            <button id="showIonStageBtn" class="secondary-btn" type="button">نمایش مقایسه اتم و یون</button>
+            <button id="transitionToLatticeStageBtn" class="primary-btn" type="button">تبدیل دو یون به شبکه بلوری</button>
+            <button id="resetLatticeCameraBtn" class="secondary-btn" type="button">بازنشانی زاویه دید شبکه</button>
+          </div>
+
+          <div id="ion-stage-viewport" class="ion-stage-viewport">
+            <div id="ionCompareStage"></div>
+            <div id="lattice-scene-container" class="scene-viewport" style="height:430px;display:none">
+              <div id="latticeLoading">در حال آماده‌سازی شبکه بلوری سه‌بعدی...</div>
+            </div>
+          </div>
+
+          <div class="two-col-grid" style="margin-top:1rem">
+            <div>
+              <div id="ionPairComparisonBox" class="info-list"></div>
+              <div class="info-list" style="margin-top:0.8rem">
+                <div class="info-item"><span>فرمول ترکیب:</span><strong id="latFormulaText" dir="ltr">NaCl</strong></div>
+                <div class="info-item"><span>کاتیون:</span><strong id="latCationSummary">Na⁺</strong></div>
+                <div class="info-item"><span>آنیون:</span><strong id="latAnionSummary">Cl⁻</strong></div>
+                <div class="info-item"><span>عدد کوئوردیناسیون:</span><strong id="latCoordText">6:6</strong></div>
+                <div class="info-item"><span>نوع ساختار بلوری:</span><strong id="latTypeText">ساختار سنگ نمک</strong></div>
+              </div>
+            </div>
+            <div>
+              <div id="ionFormationSummary" class="nice-info-box"></div>
+              <div id="latticeExplanationText" class="nice-info-box" style="margin-top:0.7rem"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ماژول ۲: ساختار لوئیس و مولکول سه‌بعدی ==================== -->
+      <section id="tab-lewis-molecules" class="tab-panel" role="tabpanel">
+        <div class="two-col-grid">
+          <div class="panel-card">
+            <div class="card-head">
+              <div>
+                <h2>ساختار لوئیس و هندسه سه‌بعدی مولکول‌ها</h2>
+                <p>نمایش دقیق پیوندهای اشتراکی و جفت‌الکترون‌های غیرپیوندی روی اتم‌ها همراه با هندسه فضایی و زاویه پیوند</p>
+              </div>
+              <span class="badge">لوئیس و سه‌بعدی</span>
+            </div>
+
+            <div class="controls-row">
+              <div class="field-group">
+                <label for="moleculeScopeFilter">نوع ساختار</label>
+                <select id="moleculeScopeFilter">
+                  <option value="all">همه ترکیب‌ها</option>
+                  <option value="single">تک‌مرکزی</option>
+                  <option value="multi">دو یا چندمرکزی</option>
+                </select>
+              </div>
+              <div class="field-group grow">
+                <label for="moleculeSearchInput">جستجوی ترکیب</label>
+                <input id="moleculeSearchInput" type="search" placeholder="جستجو بر اساس فرمول یا نام (CH4, NF3, SO3, O3, HCN, COCl2, NO2...)..." />
+              </div>
+              <div class="field-group">
+                <label for="moleculeSelect">انتخاب ترکیب</label>
+                <select id="moleculeSelect"></select>
+              </div>
+            </div>
+
+            <div class="btn-row wrap">
+              <button id="playLewisSequenceBtn" class="primary-btn" type="button">پویانمایی لوئیس و سه‌بعدی</button>
+              <button id="showLewisOnlyBtn" class="secondary-btn" type="button">تمرکز روی ساختار لوئیس</button>
+              <button id="showMolecule3DBtn" class="secondary-btn" type="button">تمرکز روی هندسه سه‌بعدی</button>
+            </div>
+
+            <div class="lewis-and-3d-split">
+              <div id="lewisDiagramStage" class="lewis-stage" dir="ltr" aria-label="بوم رسم ساختار لوئیس"></div>
+              <div id="molecule3DStage" class="scene-viewport compact-scene" dir="ltr" aria-label="نمایشگر سه‌بعدی مولکول"></div>
+            </div>
+            <p id="lewisStatusCaption" class="muted-text"></p>
+          </div>
+
+          <aside class="panel-card">
+            <h3>اطلاعات و ویژگی‌های مولکول</h3>
+            <div class="info-list">
+              <div class="info-item"><span>فرمول شیمیایی:</span><strong id="molFormulaText" dir="ltr">CH₄</strong></div>
+              <div class="info-item"><span>نام ترکیب:</span><strong id="molNameText">متان</strong></div>
+              <div class="info-item"><span>هندسه مولکولی:</span><strong id="molGeometryText">چهاروجهی</strong></div>
+              <div class="info-item"><span>زاویه پیوند:</span><strong id="molAngleText" dir="ltr">109.5°</strong></div>
+              <div class="info-item"><span>نوع پیوند و قطبیت:</span><strong id="molBondTypeText">کووالانسی یگانه — ناقطبی</strong></div>
+              <div class="info-item"><span>الکترون‌های ظرفیت کل:</span><strong id="molValenceTotalText" dir="ltr">8 e⁻</strong></div>
+              <div class="info-item"><span>جفت‌های پیوندی / ناپیوندی:</span><strong id="molPairsText">۴ پیوندی / ۰ ناپیوندی</strong></div>
+            </div>
+            <div id="molPatternNoteBox" class="nice-info-box"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== ماژول ۳: شیمی آلی ==================== -->
+      <section id="tab-organic-c20" class="tab-panel" role="tabpanel">
+        <div class="panel-card">
+          <div class="card-head">
+            <div>
+              <h2>شیمی آلی</h2>
+              <p>بررسی هیدروکربن‌ها و مشتقات عاملی، فرمول ساختاری گسترده خطی و نقطه‌خط (زیگزاگی)، نام‌گذاری آیوپاک و نمایش سه‌بعدی گلوله-میله صاف و فضاپرکن</p>
+            </div>
+            <span class="badge">شیمی آلی</span>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-group">
+              <label for="organicFamilySelect">خانواده / گروه عاملی</label>
+              <select id="organicFamilySelect">
+                <option value="alkane">آلکان‌ها</option>
+                <option value="alkene">آلکن‌ها</option>
+                <option value="alkyne">آلکین‌ها</option>
+                <option value="cycloalkane">سیکلوآلکان‌ها</option>
+                <option value="alcohol">الکل‌ها (–OH)</option>
+                <option value="ether">اترها (–O–)</option>
+                <option value="aldehyde">آلدهیدها (–CHO)</option>
+                <option value="ketone">کتون‌ها (>C=O)</option>
+                <option value="carboxylic">کربوکسیلیک اسیدها (–COOH)</option>
+                <option value="ester">استرها (–COOR)</option>
+                <option value="amine">آمین‌ها (–NH₂)</option>
+                <option value="amide">آمیدها (–CONH₂)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="organicCarbonSelect">تعداد اتم کربن</label>
+              <select id="organicCarbonSelect"></select>
+            </div>
+            <div class="field-group">
+              <label for="organicModelStyleSelect">مدل نمایش سه‌بعدی</label>
+              <select id="organicModelStyleSelect">
+                <option value="ball_stick">مدل گلوله-میله صاف</option>
+                <option value="space_filling">مدل فضاپرکن</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="organic-grid">
+            <div class="subcard">
+              <h3>فرمول ساختاری، نام آیوپاک، خواص و کاربردها</h3>
+              <div class="info-list">
+                <div class="info-item"><span>فرمول مولکولی:</span><strong id="orgFormulaVal" dir="ltr">CH₄</strong></div>
+                <div class="info-item"><span>فرمول ساختاری فشرده:</span><strong id="orgStructuralVal" dir="ltr">CH₄</strong></div>
+                <div class="info-item"><span>گروه عاملی:</span><strong id="orgFuncGroupVal">آلکان</strong></div>
+                <div class="info-item"><span>نام آیوپاک جدید:</span><strong id="orgIupacNewVal">متان (Methane)</strong></div>
+                <div class="info-item"><span>نام آیوپاک قدیم / رایج:</span><strong id="orgIupacOldVal">گاز مرداب</strong></div>
+              </div>
+
+              <div class="organic-2d-structures">
+                <div class="structure-box">
+                  <span class="structure-box-title">فرمول ساختاری گسترده خطی</span>
+                  <div id="orgExpandedLinearBox" class="structure-canvas" dir="ltr"></div>
+                </div>
+                <div class="structure-box">
+                  <span class="structure-box-title">فرمول ساختاری نقطه‌خط (زیگزاگی)</span>
+                  <div id="orgLineAngleBox" class="structure-canvas" dir="ltr"></div>
+                </div>
+              </div>
+
+              <div class="nice-info-box">
+                <h4>خواص و کاربردهای معمول</h4>
+                <p id="orgPropertiesVal"></p>
+                <p id="orgUsesVal"></p>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <div class="subcard-head">
+                <h3>نمایشگر سه‌بعدی مولکول آلی</h3>
+                <div class="btn-row wrap">
+                  <button id="switchBallStickBtn" class="secondary-btn active" type="button">گلوله-میله صاف</button>
+                  <button id="switchSpaceFillingBtn" class="secondary-btn" type="button">فضاپرکن</button>
+                  <button id="toggleOrganicBondAnglesBtn" class="secondary-btn" type="button">زاویه پیوند</button>
+                </div>
+              </div>
+              <div id="organic3DStage" class="scene-viewport compact-scene" dir="ltr"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ماژول ۴: واکنش‌ها و موازنه ==================== -->
+      <section id="tab-reactions-balance" class="tab-panel" role="tabpanel">
+        <div class="panel-card full-width-2d">
+          <div class="card-head">
+            <div>
+              <h2>واکنش‌ها و موازنه</h2>
+              <p>دسته‌بندی‌شده در ۶ گروه اصلی (سوختن، ترکیب، تجزیه، جابه‌جایی یگانه، جابه‌جایی دوگانه و متفرقه)؛ ابتدا ناموازنه نمایش داده می‌شود و با زدن دکمه موازنه، ضرایب و نام ترکیبات زیر فرمول‌ها ظاهر می‌شوند</p>
+            </div>
+            <span class="badge">۱۲۳ واکنش شیمیایی</span>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-group">
+              <label for="rxnCategorySelect">دسته‌بندی واکنش</label>
+              <select id="rxnCategorySelect">
+                <option value="all">همه دسته‌ها (۱۲۳ واکنش)</option>
+                <option value="combustion">۱. واکنش‌های سوختن</option>
+                <option value="synthesis">۲. واکنش‌های ترکیب</option>
+                <option value="decomposition">۳. واکنش‌های تجزیه</option>
+                <option value="single_replacement">۴. واکنش‌های جابه‌جایی یگانه</option>
+                <option value="double_replacement">۵. واکنش‌های جابه‌جایی دوگانه</option>
+                <option value="miscellaneous">۶. واکنش‌های متفرقه</option>
+              </select>
+            </div>
+            <div class="field-group grow">
+              <label for="rxnSearchInput">جستجوی واکنش یا ماده</label>
+              <input id="rxnSearchInput" type="search" placeholder="جستجو بر اساس عنوان واکنش، فرمول شیمیایی یا نام فارسی ترکیب..." />
+            </div>
+            <div class="field-group">
+              <label for="rxnSelect">انتخاب واکنش</label>
+              <select id="rxnSelect"></select>
+            </div>
+          </div>
+
+          <div class="subcard">
+            <div class="subcard-head">
+              <div>
+                <span id="rxnCategoryBadge" class="badge"></span>
+                <span id="rxnBalancePill" class="status-pill unbalanced">ناموازنه</span>
+              </div>
+              <div class="btn-row wrap">
+                <button id="balanceReactionBtn" class="primary-btn" type="button">موازنه کن</button>
+                <button id="resetReactionBtn" class="secondary-btn" type="button">بازگشت به حالت ناموازنه</button>
+              </div>
+            </div>
+            <div id="rxnEquationBox" class="rxn-equation-box" dir="ltr"></div>
+            <p id="rxnNotesText" class="muted-text"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ماژول ۵: استوکیومتری ==================== -->
+      <section id="tab-stoichiometry-lab" class="tab-panel active" role="tabpanel">
+        <div class="panel-card full-width-2d">
+          <div class="card-head">
+            <div>
+              <h2>استوکیومتری و زنجیره کسرهای تبدیل</h2>
+              <p>تبدیل بین جرم، مول و تعداد ذرات، استوکیومتری مول-مول، جرم-جرم، جرم-حجم (STP و غیر STP)، درصد خلوص و بازده درصدی همراه با ساخت گام‌به‌گام</p>
+            </div>
+            <span class="badge">استوکیومتری</span>
+          </div>
+
+          <!-- بخش ۱: ۳ مستطیل اصلی با فلش‌های بزرگ و درج کسر مستقیم روی هر فلش -->
+          <div class="subcard stoich-cycle-card">
+            <div class="subcard-head">
+              <div>
+                <h3>۱. تبدیل بین جرم، مول و تعداد ذرات</h3>
+                <p id="stoichStageStatus" class="muted-text">سه مستطیل اصلی به همراه فلش‌های تبدیل و کسرهای مربوط روی هر فلش</p>
+              </div>
+              <div class="btn-row wrap">
+                <button id="playStageMotionBtn" class="primary-btn" type="button">پخش پویانمایی تبدیل</button>
+                <button id="replayStageMotionBtn" class="secondary-btn" type="button">تکرار</button>
+              </div>
+            </div>
+
+            <div id="stoichAnimatedDisplay" class="stoich-diagram-wrapper" role="region" aria-label="نمودار سه‌مستطیلی جرم، مول و تعداد ذرات">
+              <div class="stoich-flow-stage" dir="ltr">
+                <!-- مستطیل ۱: جرم (gr) -->
+                <div id="boxMass" class="cycle-rect-box" data-stage="mass">
+                  <div class="rect-title">جرم (gr)</div>
+                  <div id="stageMassSub" class="rect-sub">M (g/mol)</div>
+                </div>
+
+                <!-- فلش‌های بین جرم و مول با کسر روی خود فلش -->
+                <div class="flow-connector-col">
+                  <div id="arrowMassToMol" class="flow-arrow-with-frac">
+                    <div class="math-frac">
+                      <span class="times-sign">×</span>
+                      <span class="frac-stack">
+                        <span class="num">1 mol ماده</span>
+                        <span class="den">جرم مولی آن ماده</span>
+                      </span>
+                    </div>
+                    <svg class="big-arrow-svg" viewBox="0 0 180 28" width="180" height="28" aria-hidden="true">
+                      <path d="M 8 14 L 160 14 M 148 5 L 164 14 L 148 23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+
+                  <div id="arrowMolToMass" class="flow-arrow-with-frac">
+                    <svg class="big-arrow-svg" viewBox="0 0 180 28" width="180" height="28" aria-hidden="true">
+                      <path d="M 172 14 L 20 14 M 32 5 L 16 14 L 32 23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <div class="math-frac">
+                      <span class="times-sign">×</span>
+                      <span class="frac-stack">
+                        <span class="num">جرم مولی آن ماده</span>
+                        <span class="den">1 mol ماده</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- مستطیل ۲: مول (mol) -->
+                <div id="boxMoles" class="cycle-rect-box active-rect" data-stage="moles">
+                  <div class="rect-title">مول (mol)</div>
+                  <div id="stageMolesSub" class="rect-sub">نسبت ضرایب موازنه</div>
+                </div>
+
+                <!-- فلش‌های بین مول و تعداد ذرات با کسر روی خود فلش -->
+                <div class="flow-connector-col">
+                  <div id="arrowMolToParticles" class="flow-arrow-with-frac">
+                    <div class="math-frac">
+                      <span class="times-sign">×</span>
+                      <span class="frac-stack">
+                        <span class="num">6.02 × 10²³</span>
+                        <span class="den">1 mol ماده</span>
+                      </span>
+                    </div>
+                    <svg class="big-arrow-svg" viewBox="0 0 180 28" width="180" height="28" aria-hidden="true">
+                      <path d="M 8 14 L 160 14 M 148 5 L 164 14 L 148 23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+
+                  <div id="arrowParticlesToMol" class="flow-arrow-with-frac">
+                    <svg class="big-arrow-svg" viewBox="0 0 180 28" width="180" height="28" aria-hidden="true">
+                      <path d="M 172 14 L 20 14 M 32 5 L 16 14 L 32 23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <div class="math-frac">
+                      <span class="times-sign">×</span>
+                      <span class="frac-stack">
+                        <span class="num">1 mol ماده</span>
+                        <span class="den">6.02 × 10²³</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- مستطیل ۳: تعداد ذرات -->
+                <div id="boxParticles" class="cycle-rect-box" data-stage="particles">
+                  <div class="rect-title">تعداد ذرات</div>
+                  <div id="stageParticlesSub" class="rect-sub">N<sub>A</sub> = 6.02 × 10²³</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- بخش ۲: تنظیم داده‌های مسئله -->
+          <div class="subcard">
+            <h3>تنظیم داده‌های مسئله استوکیومتری</h3>
+            <div class="stoich-grid">
+              <div class="field-group">
+                <label for="stoichProblemTypeSelect">نوع مسئله استوکیومتری</label>
+                <select id="stoichProblemTypeSelect">
+                  <option value="mole_mole">۲. استوکیومتری مول – مول</option>
+                  <option value="mass_mass" selected>۳. استوکیومتری جرم – جرم (سه گام)</option>
+                  <option value="mass_vol_stp">استوکیومتری جرم – حجم / حجم – جرم (شرایط STP)</option>
+                  <option value="mass_vol_non_stp">استوکیومتری جرم – حجم / حجم – جرم (شرایط غیر STP)</option>
+                  <option value="particles_mole">تبدیل تعداد ذرات ↔ مول / جرم</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="stoichReactionSelect">انتخاب واکنش</label>
+                <select id="stoichReactionSelect"></select>
+              </div>
+              <div class="field-group">
+                <label for="stoichKnownSelect">ماده معلوم</label>
+                <select id="stoichKnownSelect"></select>
+              </div>
+              <div class="field-group">
+                <label for="stoichUnknownSelect">ماده مجهول</label>
+                <select id="stoichUnknownSelect"></select>
+              </div>
+              <div class="field-group">
+                <label for="stoichKnownUnitSelect">واحد ماده معلوم</label>
+                <select id="stoichKnownUnitSelect">
+                  <option value="g" selected>جرم (g)</option>
+                  <option value="mol">مول (mol)</option>
+                  <option value="volume">حجم گاز (L)</option>
+                  <option value="particles">تعداد ذرات</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="stoichUnknownUnitSelect">واحد ماده مجهول</label>
+                <select id="stoichUnknownUnitSelect">
+                  <option value="g" selected>جرم (g)</option>
+                  <option value="mol">مول (mol)</option>
+                  <option value="volume">حجم گاز (L)</option>
+                  <option value="particles">تعداد ذرات</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="stoichKnownValueInput">مقدار داده شده ماده معلوم (n)</label>
+                <input id="stoichKnownValueInput" type="number" step="any" value="10" dir="ltr" />
+              </div>
+              <div class="field-group">
+                <label for="stoichGasConditionSelect">شرایط گاز (برای مسائل حجمی)</label>
+                <select id="stoichGasConditionSelect">
+                  <option value="stp">شرایط STP (حجم مولی 22.4 L/mol)</option>
+                  <option value="non_stp">شرایط غیر STP (چگالی X g/L)</option>
+                </select>
+              </div>
+              <div class="field-group" id="stoichDensityGroup">
+                <label for="stoichDensityInput">چگالی ماده گازی X (g/L)</label>
+                <input id="stoichDensityInput" type="number" step="any" value="1.25" dir="ltr" />
+              </div>
+              <div class="field-group">
+                <label for="stoichPurityModeSelect">حالت درصد خلوص (P%)</label>
+                <select id="stoichPurityModeSelect">
+                  <option value="none">بدون درصد خلوص (۱۰۰٪ خالص)</option>
+                  <option value="impure_to_pure">ماده ناخالص داده شده → مقدار خالص (اولین کسر)</option>
+                  <option value="pure_to_impure">ماده خالص داده شده → مقدار ناخالص (کسر آخر)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="stoichPurityInput">درصد خلوص P (%)</label>
+                <input id="stoichPurityInput" type="number" min="1" max="100" step="any" value="80" dir="ltr" />
+              </div>
+              <div class="field-group">
+                <label for="stoichYieldModeSelect">حالت بازده درصدی (R%)</label>
+                <select id="stoichYieldModeSelect">
+                  <option value="none">بدون بازده درصدی (بازده ۱۰۰٪)</option>
+                  <option value="theoretical_to_actual">واکنش‌دهنده داده شده → مقدار عملی فرآورده (کسر آخر)</option>
+                  <option value="actual_to_theoretical">فرآورده عملی داده شده → مقدار اولیه واکنش‌دهنده (کسر آخر)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="stoichYieldInput">بازده درصدی R (%)</label>
+                <input id="stoichYieldInput" type="number" min="1" max="100" step="any" value="75" dir="ltr" />
+              </div>
+            </div>
+          </div>
+
+          <!-- بخش ۳: زنجیره کسرهای محاسباتی (چپ به راست) -->
+          <div class="subcard">
+            <div class="subcard-head">
+              <div>
+                <h3>ساخت گام‌به‌گام زنجیره کسرهای استوکیومتری (چپ به راست)</h3>
+                <p class="muted-text">با کلیک روی دکمه «افزودن گام بعدی»، کسر تبدیل مرحله بعد از چپ به راست به زنجیره اضافه می‌شود.</p>
+              </div>
+              <div class="btn-row wrap">
+                <button id="addStoichStepBtn" class="primary-btn" type="button">افزودن گام بعدی ⟶</button>
+                <button id="showAllStoichStepsBtn" class="secondary-btn" type="button">نمایش همه گام‌ها</button>
+                <button id="resetStoichStepsBtn" class="secondary-btn" type="button">بازنشانی گام‌ها</button>
+              </div>
+            </div>
+
+            <div id="stoichStepCounter" class="step-counter-pill">گام ۰ از ۰ اضافه شده</div>
+
+            <div id="linearFractionChain" class="linear-fraction-chain" dir="ltr" aria-live="polite">
+              <span class="chain-placeholder" dir="rtl">برای شروع ساخت زنجیره کسرها، روی دکمه «افزودن گام بعدی» کلیک کنید.</span>
+            </div>
+
+            <div id="stoichStepBreakdownList" class="stoich-step-list"></div>
+
+            <div id="stoichResultPanel" class="stoich-result-box"></div>
+          </div>
+
+          <!-- بخش ۴: راهنما و فرمول‌های مرجع -->
+          <div class="subcard stoich-reference-guide">
+            <h3>فرمول‌ها و راهنمای استوکیومتری</h3>
+            <div class="ref-cards-grid">
+              <div class="ref-card">
+                <h4>۲. استوکیومتری مول – مول</h4>
+                <div class="ref-formula" dir="ltr">
+                  <span>مول ماده معلوم</span>
+                  <span class="times-sign">×</span>
+                  <span class="frac-stack">
+                    <span class="num">ضریب موازنه ماده مجهول (mol)</span>
+                    <span class="den">ضریب موازنه ماده معلوم (mol)</span>
+                  </span>
+                  <span>= مول ماده مجهول</span>
+                </div>
+              </div>
+
+              <div class="ref-card">
+                <h4>۳. استوکیومتری جرم – جرم</h4>
+                <div class="ref-formula" dir="ltr">
+                  <span>جرم ماده معلوم (g)</span>
+                  <span class="times-sign">×</span>
+                  <span class="frac-stack">
+                    <span class="num">1 mol ماده معلوم</span>
+                    <span class="den">جرم مولی ماده معلوم (g)</span>
+                  </span>
+                  <span class="times-sign">×</span>
+                  <span class="frac-stack">
+                    <span class="num">ضریب موازنه ماده مجهول (mol)</span>
+                    <span class="den">ضریب موازنه ماده معلوم (mol)</span>
+                  </span>
+                  <span class="times-sign">×</span>
+                  <span class="frac-stack">
+                    <span class="num">جرم مولی ماده مجهول (g)</span>
+                    <span class="den">1 mol ماده مجهول</span>
+                  </span>
+                  <span>= جرم ماده مجهول (g)</span>
+                </div>
+              </div>
+
+              <div class="ref-card">
+                <h4>استوکیومتری جرم – حجم (STP و غیر STP)</h4>
+                <p><strong>۱. شرایط STP:</strong> حجم مولی گازها برابر <span dir="ltr">22.4 L</span> برای یک مول است:</p>
+                <div class="ref-formula" dir="ltr">
+                  <span class="frac-stack">
+                    <span class="num">1 mol ماده گازی</span>
+                    <span class="den">22.4 L ماده گازی</span>
+                  </span>
+                  <span dir="rtl">و</span>
+                  <span class="frac-stack">
+                    <span class="num">22.4 L ماده گازی</span>
+                    <span class="den">1 mol ماده گازی</span>
+                  </span>
+                </div>
+                <p><strong>۲. شرایط غیر STP:</strong> از چگالی ماده (<span dir="ltr">X g/L</span>) استفاده می‌شود:</p>
+                <div class="ref-formula" dir="ltr">
+                  <span>n L ماده گازی ×</span>
+                  <span class="frac-stack">
+                    <span class="num">X g ماده</span>
+                    <span class="den">1 L ماده</span>
+                  </span>
+                  <span dir="rtl">یا</span>
+                  <span>n g ماده گازی ×</span>
+                  <span class="frac-stack">
+                    <span class="num">1 L ماده</span>
+                    <span class="den">X g ماده</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="ref-card">
+                <h4>استوکیومتری درصد خلوص (<span dir="ltr">P%</span>) و بازده درصدی (<span dir="ltr">R%</span>)</h4>
+                <p><strong>درصد خلوص:</strong> اگر مقدار ماده ناخالص داده شده و ماده خالص را بخواهیم (اولین کسر):
+                  <span class="inline-frac" dir="ltr">P g ماده خالص / 100 g ماده ناخالص</span>؛
+                  و اگر ماده خالص داده شده و ماده ناخالص را بخواهیم (کسر آخر):
+                  <span class="inline-frac" dir="ltr">100 g ماده ناخالص / P g ماده خالص</span>.
+                </p>
+                <p><strong>بازده درصدی:</strong> برای به دست آوردن مقدار واقعی/عملی (کسر آخر):
+                  <span class="inline-frac" dir="ltr">R g عملی / 100 g نظری</span>؛
+                  و برای به دست آوردن مقدار اولیه واکنش‌دهنده از روی مقدار فرآورده (کسر آخر):
+                  <span class="inline-frac" dir="ltr">100 g نظری / R g عملی</span>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ماژول ۶: جدول تناوبی ==================== -->
+      <section id="tab-periodic-tables" class="tab-panel" role="tabpanel" dir="ltr">
+        <div class="panel-card full-width-2d">
+          <div class="card-head">
+            <div>
+              <h2>Periodic Table (7 Periods × 18 Columns)</h2>
+              <p>All 118 elements, Electron-Dot Structures (Lewis) &amp; Common Ions with Persian names and compact top-center detail panel</p>
+            </div>
+            <span class="badge">7×18 PERIODIC TABLE</span>
+          </div>
+
+          <div class="block-legend" aria-label="Block color legend">
+            <span class="legend-chip block-s">s-block (14: Groups 1, 2 &amp; He) — Red</span>
+            <span class="legend-chip block-p">p-block (36 elements) — Blue</span>
+            <span class="legend-chip block-d">d-block (40 elements) — Green</span>
+            <span class="legend-chip block-f">f-block (28: Lanthanides &amp; Actinides) — Light Yellow</span>
+          </div>
+
+          <div class="controls-row">
+            <div class="btn-row wrap">
+              <button class="secondary-btn pmode-btn active" data-pmode="elements" type="button">Periodic Grid (118)</button>
+              <button class="secondary-btn pmode-btn" data-pmode="lewis" type="button">ساختار الکترون-نقطه‌ای (Electron-Dot)</button>
+              <button class="secondary-btn pmode-btn" data-pmode="ions" type="button">جدول بار یون‌ها و آرایش گاز نجیب</button>
+            </div>
+            <div class="field-group grow">
+              <label for="periodicSearchInput">Filter Element (Symbol, English/Persian Name, or Z)</label>
+              <input id="periodicSearchInput" type="search" placeholder="Search by symbol, name (e.g. Fe, آهن, Sodium), or atomic number (1–118)..." />
+            </div>
+          </div>
+
+          <div id="pmode-elements" class="pmode-panel active">
+            <div id="periodicGrid118" class="periodic-grid-18">
+              <div id="periodicDetailElements" class="periodic-top-detail-card" dir="rtl">
+                <div class="detail-placeholder">روی هر عنصر کلیک کنید تا عدد اتمی، عدد جرمی، جرم اتمی میانگین و نام آن در این کادر نمایش داده شود.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="pmode-lewis" class="pmode-panel">
+            <div id="lewisGrid118" class="periodic-grid-18">
+              <div id="periodicDetailLewis" class="periodic-top-detail-card" dir="rtl">
+                <div class="detail-placeholder">روی هر عنصر کلیک کنید تا شکل منظم قرارگیری الکترون‌های ظرفیت اطراف نماد شیمیایی نمایش داده شود.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="pmode-ions" class="pmode-panel">
+            <div id="ionsGrid118" class="periodic-grid-18">
+              <div id="periodicDetailIons" class="periodic-top-detail-card" dir="rtl">
+                <div class="detail-placeholder">روی هر عنصر کلیک کنید تا بارهای معمول و نام صحیح یون‌های آن نمایش داده شود.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
