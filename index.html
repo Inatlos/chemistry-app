@@ -71,63 +71,80 @@
     <main class="lab-main">
       <!-- ==================== ماژول ۱A: مدل سه‌بعدی اتم ==================== -->
       <section id="tab-atom-model" class="tab-panel" role="tabpanel" dir="ltr">
-        <div class="two-col-grid">
-          <div class="panel-card">
-            <div class="card-head">
-              <div>
-                <h2>3D Atomic Model</h2>
-                <p>نمایش سه‌بعدی آرایش الکترونی: الکترون‌ها در زیرلایه‌های s، p، d و f کنار هم قرار می‌گیرند. مدل کاسه‌ای شفاف و مدل ابر الکترونی شرودینگر.</p>
-              </div>
-              <span class="badge">ATOM MODEL</span>
+        <div class="panel-card">
+          <div class="card-head">
+            <div>
+              <h2>3D Atomic Model</h2>
+              <p>نمایش سه‌بعدی آرایش الکترونی: هسته در مرکز و الکترون‌ها کنار هم روی کمان هر زیرلایه (s، p، d، f). نمایش دوم، مدل ابر الکترونی شرودینگر است.</p>
             </div>
-
-            <div id="bowl-scene-container" class="scene-viewport" style="height:430px">
-              <div id="bowlLoading">در حال آماده‌سازی مدل سه‌بعدی اتم...</div>
-            </div>
-
-            <div class="controls-row" style="margin-top:0.8rem">
-              <div class="field-group">
-                <label for="bowlElementSelect">انتخاب عنصر</label>
-                <select id="bowlElementSelect"></select>
-              </div>
-              <div class="field-group">
-                <label for="atomViewModeSelect">نحوه نمایش</label>
-                <select id="atomViewModeSelect">
-                  <option value="bowl">مدل کاسه‌ای — آرایش الکترونی (s, p, d, f)</option>
-                  <option value="cloud">مدل ابر الکترونی — شرودینگر</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="toolbar-row">
-              <button id="resetBowlCameraBtn" class="secondary-btn" type="button">بازنشانی زاویه دید</button>
-              <button id="toggleBowlLabelsBtn" class="secondary-btn" type="button">نمایش / پنهان‌کردن برچسب‌ها</button>
-              <button id="toggleBowlElectronsBtn" class="secondary-btn" type="button">نمایش / پنهان‌کردن الکترون‌ها</button>
-            </div>
-
-            <div id="atomModeNote" class="nice-info-box"></div>
+            <span class="badge">ATOM MODEL</span>
           </div>
 
-          <aside class="panel-card">
-            <h3>اطلاعات اتم</h3>
-            <div class="info-list">
-              <div class="info-item"><span>عنصر و عدد اتمی:</span><strong id="bowlInfoSymbolZ">Na — سدیم (Z = 11)</strong></div>
-              <div class="info-item"><span>تعداد الکترون‌ها:</span><strong id="bowlInfoElectrons">11 الکترون</strong></div>
-              <div class="info-item"><span>تعداد لایه‌های فعال:</span><strong id="bowlInfoShellCount">3 لایه فعال</strong></div>
-              <div class="info-item"><span>آرایش زیرلایه‌ای:</span><strong id="bowlInfoConfig" dir="ltr">1s² 2s² 2p⁶ 3s¹</strong></div>
-              <div class="info-item"><span>شعاع اتمی:</span><strong id="bowlInfoRadius">190 pm</strong></div>
-              <div class="info-item"><span>آرایش گاز نجیب:</span><strong id="bowlInfoNobleGas" dir="ltr">[Ne] 3s¹</strong></div>
+          <div id="atomPoster" class="atom-poster" data-mode="bowl">
+            <div class="atom-poster-head">
+              <h2 class="atom-poster-title" dir="ltr">ATOMIC STRUCTURE</h2>
+              <p id="atomPosterTitle" class="atom-poster-sub" dir="ltr">Sodium (Na) - Atomic Number 11</p>
+              <p class="atom-poster-tagline" dir="ltr">Subshell Arrangement Model (nl<sup>x</sup> Configuration)</p>
             </div>
-            <h3 style="margin-top:1rem">توزیع الکترون در زیرلایه‌ها</h3>
-            <div class="subshell-legend">
-              <span class="subshell-chip sub-s">s</span>
-              <span class="subshell-chip sub-p">p</span>
-              <span class="subshell-chip sub-d">d</span>
-              <span class="subshell-chip sub-f">f</span>
+            <div id="atomPosterStage" class="atom-poster-stage">
+              <div id="bowl-scene-container" class="atom-scene">
+                <div id="bowlLoading" class="atom-loading">در حال آماده‌سازی مدل سه‌بعدی اتم...</div>
+              </div>
+              <svg id="atomCalloutLines" class="atom-callout-lines" aria-hidden="true"></svg>
+              <div id="atomCalloutLabels" class="atom-callout-labels" aria-hidden="true"></div>
             </div>
-            <div id="bowlSubshellBreakdownList" class="subshell-list"></div>
-          </aside>
+            <div id="atomPosterPanel" class="atom-poster-panel"></div>
+          </div>
+
+          <div class="controls-row" style="margin-top:0.8rem">
+            <div class="field-group">
+              <label for="bowlElementSelect">انتخاب عنصر</label>
+              <select id="bowlElementSelect"></select>
+            </div>
+            <div class="field-group">
+              <label for="atomViewModeSelect">نحوه نمایش</label>
+              <select id="atomViewModeSelect">
+                <option value="bowl">مدل کاسه‌ای — آرایش الکترونی (s, p, d, f)</option>
+                <option value="cloud">مدل ابر الکترونی — شرودینگر</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="isotopeSelect">انتخاب ایزوتوپ (عدد جرمی A) — N = A − Z</label>
+              <select id="isotopeSelect"></select>
+            </div>
+          </div>
+
+          <p class="view-disclaimer" dir="rtl">توجه: نمای «مدل ابر الکترونی» یک تصویر تقریبی از توزیع احتمال حضور الکترون متناسب با نوع اوربیتال و زیرلایه است، نه مسیر واقعی حرکت الکترون یا شبیه‌سازی دقیق کوانتومی. در نمای ابر الکترونی، هر نقطه فقط یک نمونهٔ احتمالی از چگالی الکترون است.</p>
+
+          <div class="toolbar-row">
+            <button id="resetBowlCameraBtn" class="secondary-btn" type="button">بازنشانی زاویه دید</button>
+            <button id="toggleBowlLabelsBtn" class="secondary-btn" type="button">نمایش / پنهان‌کردن برچسب‌ها</button>
+            <button id="toggleBowlElectronsBtn" class="secondary-btn" type="button">نمایش / پنهان‌کردن الکترون‌ها</button>
+          </div>
+
+          <div id="atomModeNote" class="nice-info-box"></div>
         </div>
+
+        <aside class="panel-card" style="margin-top:1rem">
+          <h3>اطلاعات اتم</h3>
+          <div class="info-list atom-info-grid">
+            <div class="info-item"><span>عنصر و عدد اتمی:</span><strong id="bowlInfoSymbolZ">Na — سدیم (Z = 11)</strong></div>
+            <div class="info-item"><span>تعداد الکترون‌ها:</span><strong id="bowlInfoElectrons">11 الکترون</strong></div>
+            <div class="info-item"><span>تعداد نوترون‌ها (N = A − Z):</span><strong id="bowlInfoNeutrons">~۱۲ (میانگین/تخمینی)</strong></div>
+            <div class="info-item"><span>تعداد لایه‌های فعال:</span><strong id="bowlInfoShellCount">3 لایه فعال</strong></div>
+            <div class="info-item"><span>آرایش زیرلایه‌ای:</span><strong id="bowlInfoConfig" dir="ltr">1s² 2s² 2p⁶ 3s¹</strong></div>
+            <div class="info-item"><span>شعاع اتمی:</span><strong id="bowlInfoRadius">190 pm</strong></div>
+            <div class="info-item"><span>آرایش گاز نجیب:</span><strong id="bowlInfoNobleGas" dir="ltr">[Ne] 3s¹</strong></div>
+          </div>
+          <h3 style="margin-top:1rem">توزیع الکترون در زیرلایه‌ها</h3>
+          <div class="subshell-legend">
+            <span class="subshell-chip sub-s">s</span>
+            <span class="subshell-chip sub-p">p</span>
+            <span class="subshell-chip sub-d">d</span>
+            <span class="subshell-chip sub-f">f</span>
+          </div>
+          <div id="bowlSubshellBreakdownList" class="subshell-list"></div>
+        </aside>
       </section>
 
       <!-- ==================== ماژول ۱B: یون و شبکه بلوری ==================== -->
@@ -180,6 +197,40 @@
             <div>
               <div id="ionFormationSummary" class="nice-info-box"></div>
               <div id="latticeExplanationText" class="nice-info-box" style="margin-top:0.7rem"></div>
+            </div>
+          </div>
+
+          <div id="ionChargeBox" class="nice-info-box">
+            <h4>انتخاب بار یون تک‌اتمی برای عنصر انتخابی (جدا از عدد اکسایش)</h4>
+            <div class="controls-row" style="margin-bottom:0.4rem">
+              <div class="field-group">
+                <label for="ionChargeSelect">بار یون تک‌اتمی متداول</label>
+                <select id="ionChargeSelect"></select>
+              </div>
+            </div>
+            <div id="ionChargeInfo"></div>
+          </div>
+
+          <div class="ion-naming-grid" dir="rtl">
+            <div class="nice-info-box" style="margin-top:0">
+              <h4>روش نوشتن فرمول شیمیایی یک ترکیب یونی:</h4>
+              <ol class="rule-list">
+                <li>کاتیون را سمت چپ و آنیون را سمت راست می‌نویسیم.</li>
+                <li>ظرفیت‌ها را عوض کرده و به صورت زیروند می‌نویسیم. (منظور از ظرفیت تعداد بار یون است)</li>
+                <li>به صورت ساده شدن، ظرفیت‌ها را ساده کرده و آن‌ها را زیروند گرفته قرار می‌دهیم.</li>
+              </ol>
+              <p class="rule-note">* در صورتی که تعداد بار، بیانگر بار یون موجود نباشد، زیرا بارهای + و − باید یکدیگر را خنثی کنند.</p>
+            </div>
+            <div class="nice-info-box" style="margin-top:0">
+              <h4>روش نوشتن نام ترکیب یونی:</h4>
+              <p class="rule-line">ابتدا اسم کاتیون و سپس اسم آنیون نوشته می‌شود.</p>
+              <p class="rule-note">نکته: اگر کاتیون (فلز) ظرفیت متغیر داشته باشد (بیش از یک ظرفیت باشد)، نوشتن ظرفیت به کار رفته در ترکیب به صورت عدد لاتین الزامی است.</p>
+              <div class="roman-table-wrap">
+                <table class="roman-table">
+                  <tr><th>عدد فارسی</th><td>۱</td><td>۲</td><td>۳</td><td>۴</td><td>۵</td><td>۶</td><td>۷</td><td>۸</td><td>۹</td><td>۱۰</td></tr>
+                  <tr><th>عدد لاتین</th><td>I</td><td>II</td><td>III</td><td>IV</td><td>V</td><td>VI</td><td>VII</td><td>VIII</td><td>IX</td><td>X</td></tr>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -243,6 +294,43 @@
             <div id="molPatternNoteBox" class="nice-info-box"></div>
           </aside>
         </div>
+
+        <div class="panel-card" style="margin-top:1rem">
+          <div class="card-head">
+            <div>
+              <h2>قواعد رسم ساختار لوویس (گام‌به‌گام)</h2>
+              <p>برای ترکیب انتخاب‌شده، الکترون‌های ظرفیت، الکترون‌های لازم برای هشت‌تایی، الکترون‌های اشتراکی و تعداد پیوندها را حساب می‌کنیم؛ کنار آن قواعد کلی رسم آمده است.</p>
+            </div>
+            <span class="badge">۷ قاعده</span>
+          </div>
+          <div class="nice-info-box" style="margin-top:0">
+            <h4>قواعد رسم ساختار لوویس:</h4>
+            <ol class="rule-list">
+              <li>محاسبه تعداد کل الکترون‌های ظرفیت مولکول (<span dir="ltr">E<sub>v</sub></span>)</li>
+              <li>محاسبه تعداد الکترون‌های لازم برای هشت‌تایی شدن (<span dir="ltr">E<sub>n</sub></span>)
+                <p class="rule-note">نکته: اتم‌های H، Be، B، Al هشت‌تایی نمی‌شوند بلکه H دوتایی، Be چهارتایی، B و Al شش‌تایی می‌شوند.</p>
+              </li>
+              <li>محاسبه تعداد الکترون‌های اشتراکی (پیوندی) (<span dir="ltr">E<sub>s</sub></span>)
+                <span class="rule-formula" dir="ltr">E<sub>s</sub> = E<sub>n</sub> − E<sub>v</sub></span>
+              </li>
+              <li>محاسبه تعداد پیوندها
+                <span class="rule-formula"><span dir="ltr">E<sub>s</sub> ÷ 2</span> = تعداد پیوندها</span>
+                <p class="rule-note">نکته بسیار مهم: چون اتم‌های H، Be، B، هالوژن‌ها (F، Cl، Br، I)، Si، P، As فقط تمایل به تشکیل یک پیوند دارند؛ (استثناهایی هم هست)</p>
+                <p class="rule-line">قاعده تشکیل پیوند: <span dir="ltr">=</span> یا <span dir="ltr">≡</span> یا (دوگانه یا سه‌گانه)؛ نمی‌توانند پیوند دوگانه یا سه‌گانه برقرار کنند (استثنا).</p>
+                <p class="rule-line">می‌توان تعداد پیوندها را از رابطهٔ زیر محاسبه نمود:</p>
+                <p><span class="rule-cloud">۱ − تعداد الکترون‌های مولکول = تعداد پیوندها</span></p>
+                <p class="rule-line">در واقع الکترون‌ها در ترکیب علاوه بر پیوندها به عناصری از عناصر C، N، O، S که حضور داشته باشند.</p>
+                <p class="rule-line">امکان تشکیل پیوندهای دوگانه را مورد بررسی قرار داده و در صورت نیاز، به سراغ پیوندهای سه‌گانه می‌رویم.</p>
+              </li>
+              <li>قرار دادن اتم مرکزی در وسط مولکول، در اطراف اتم مرکزی.
+                <p class="rule-note">* اتمی که تعداد اتم‌های بیشتری داشته باشد، یا نشان‌دهنده‌ی آن باشد، اگر نزدیک‌تر باشد، اتم مرکزی خواهد بود.</p>
+                <p class="rule-note">* H و فلزها اتم مرکزی قرار نمی‌گیرد.</p>
+              </li>
+              <li>مقدار دارُن پیوندها به صورت متوالی، در اولویت رسم پیوند یکگانه، رسم خواهد شد بین اتم‌های مولکول.</li>
+              <li>قرار دادن الکترون‌های ناپیوندی به منظور هشت‌تایی کردن آرایش الکترون نقطه‌ای</li>
+            </ol>
+          </div>
+        </div>
       </section>
 
       <!-- ==================== ماژول ۳: شیمی آلی ==================== -->
@@ -260,18 +348,18 @@
             <div class="field-group">
               <label for="organicFamilySelect">خانواده / گروه عاملی</label>
               <select id="organicFamilySelect">
-                <option value="alkane">آلکان‌ها</option>
-                <option value="alkene">آلکن‌ها</option>
-                <option value="alkyne">آلکین‌ها</option>
-                <option value="cycloalkane">سیکلوآلکان‌ها</option>
-                <option value="alcohol">الکل‌ها (–OH)</option>
-                <option value="ether">اترها (–O–)</option>
-                <option value="aldehyde">آلدهیدها (–CHO)</option>
-                <option value="ketone">کتون‌ها (>C=O)</option>
-                <option value="carboxylic">کربوکسیلیک اسیدها (–COOH)</option>
-                <option value="ester">استرها (–COOR)</option>
-                <option value="amine">آمین‌ها (–NH₂)</option>
-                <option value="amide">آمیدها (–CONH₂)</option>
+                <option value="alkane">آلکان‌ها — CₙH₂ₙ₊₂</option>
+                <option value="alkene">آلکن‌ها — CₙH₂ₙ</option>
+                <option value="alkyne">آلکین‌ها — CₙH₂ₙ₋₂</option>
+                <option value="cycloalkane">سیکلوآلکان‌ها — CₙH₂ₙ</option>
+                <option value="alcohol">الکل‌ها (–OH) — CₙH₂ₙ₊₂O</option>
+                <option value="ether">اترها (–O–) — CₙH₂ₙ₊₂O</option>
+                <option value="aldehyde">آلدهیدها (–CHO) — CₙH₂ₙO</option>
+                <option value="ketone">کتون‌ها (>C=O) — CₙH₂ₙO</option>
+                <option value="carboxylic">کربوکسیلیک اسیدها (–COOH) — CₙH₂ₙO₂</option>
+                <option value="ester">استرها (–COOR) — CₙH₂ₙO₂</option>
+                <option value="amine">آمین‌ها (–NH₂) — CₙH₂ₙ₊₃N</option>
+                <option value="amide">آمیدها (–CONH₂) — CₙH₂ₙ₊₁NO</option>
               </select>
             </div>
             <div class="field-group">
@@ -294,6 +382,8 @@
                 <div class="info-item"><span>فرمول مولکولی:</span><strong id="orgFormulaVal" dir="ltr">CH₄</strong></div>
                 <div class="info-item"><span>فرمول ساختاری فشرده:</span><strong id="orgStructuralVal" dir="ltr">CH₄</strong></div>
                 <div class="info-item"><span>گروه عاملی:</span><strong id="orgFuncGroupVal">آلکان</strong></div>
+                <div class="info-item"><span>فرمول عمومی خانواده:</span><strong id="orgGeneralFormulaVal" dir="ltr">CₙH₂ₙ₊₂</strong></div>
+                <div class="info-item"><span>الگوی نام (وزن نام):</span><strong id="orgNamePatternVal">آلکان (متان، اتان، پروپان، ...)</strong></div>
                 <div class="info-item"><span>نام آیوپاک جدید:</span><strong id="orgIupacNewVal">متان (Methane)</strong></div>
                 <div class="info-item"><span>نام آیوپاک قدیم / رایج:</span><strong id="orgIupacOldVal">گاز مرداب</strong></div>
               </div>
@@ -455,7 +545,7 @@
                     <div class="math-frac">
                       <span class="times-sign">×</span>
                       <span class="frac-stack">
-                        <span class="num">6.02 × 10²³</span>
+                        <span class="num">6.022 × 10²³</span>
                         <span class="den">1 mol ماده</span>
                       </span>
                     </div>
@@ -472,7 +562,7 @@
                       <span class="times-sign">×</span>
                       <span class="frac-stack">
                         <span class="num">1 mol ماده</span>
-                        <span class="den">6.02 × 10²³</span>
+                        <span class="den">6.022 × 10²³</span>
                       </span>
                     </div>
                   </div>
@@ -481,7 +571,7 @@
                 <!-- مستطیل ۳: تعداد ذرات -->
                 <div id="boxParticles" class="cycle-rect-box" data-stage="particles">
                   <div class="rect-title">تعداد ذرات</div>
-                  <div id="stageParticlesSub" class="rect-sub">N<sub>A</sub> = 6.02 × 10²³</div>
+                  <div id="stageParticlesSub" class="rect-sub">N<sub>A</sub> = 6.022 × 10²³</div>
                 </div>
               </div>
             </div>

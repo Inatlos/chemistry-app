@@ -20,8 +20,8 @@ const toFa = (s) => String(s).replace(/\d/g, (d) => FA_DIGITS[+d]);
 const sup = (s) => String(s).replace(/[0-9+-]/g, (c) => SUP_MAP[c] || c);
 const chargeStr = (c) => (Math.abs(c) === 1 ? '' : SUP_MAP[String(Math.abs(c))]) + (c > 0 ? '⁺' : '⁻');
 const ionLabel = (sym, charge) => (charge ? sym + chargeStr(charge) : sym);
-const ROMAN_NUM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-const ANION_BASE_FA = { H: 'هیدرید', C: 'کاربید', N: 'نیترید', O: 'اکسید', F: 'فلوئورید', P: 'فسفید', S: 'سولفید', Cl: 'کلرید', Se: 'سلنید', Br: 'برمید', Te: 'تلورید', I: 'یدید', As: 'آرسنید' };
+const ROMAN_NUM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const ANION_BASE_FA = { H: 'هیدرید', C: 'کاربید', N: 'نیترید', O: 'اکسید', F: 'فلوئورید', P: 'فسفید', S: 'سولفید', Cl: 'کلرید', Se: 'سلنید', Br: 'برمید', Te: 'تلورید', I: 'یدید', As: 'آرسنید', Si: 'سیلیسید', Au: 'آورید', At: 'آستاتید' };
 // Persian name of an ion: یون سدیم، یون کلرید، یون نیترید، آهن(II)، ...
 function ionNameFa(el, charge) {
   if (!charge) return `اتم ${el.fa}`;
@@ -188,15 +188,79 @@ function layoutOf(Z) {
   if (row === null) { row = period; col = group; }
   const block = blockOf(Z);
   let valence;
+  let valenceApprox = false;
   if (block === 's') valence = Z === 2 ? 2 : group;
   else if (block === 'p') valence = group - 10;
-  else valence = 2;
-  return { period, group, row, col, block, valence };
+  else {
+    // d-block and f-block: the simple 2-dot electron-dot view is only an
+    // approximate/illustrative value; the exact count comes from the configuration.
+    valence = 2;
+    valenceApprox = true;
+  }
+  return { period, group, row, col, block, valence, valenceApprox };
 }
 
-const ELEMENTS = ELEMENTS_RAW.map(([z, sym, fa, en, mass, ions]) => ({ z, sym, fa, en, mass, ions, ...layoutOf(z) }));
+// Common monatomic ion charges (revised; these are NOT oxidation states).
+const ION_CHARGE_OVERRIDES = {
+  C: [-4], Si: [-4],
+  N: [-3], P: [-3], As: [-3], O: [-2], S: [-2], Se: [-2], Te: [-2],
+  F: [-1], Cl: [-1], Br: [-1], I: [-1], At: [-1],
+  Cr: [2, 3], Mn: [2, 3], Mo: [4], Tc: [4], Ru: [3, 4], W: [4, 6], Re: [4], Os: [4],
+  Pa: [4, 5], U: [3, 4], Np: [3, 4], Pu: [3, 4],
+};
+// Common oxidation states (charge-balance numbers; can differ from the charge of a monatomic ion).
+const OX_STATES = {
+  H: [-1, 1], Li: [1], Be: [2], B: [3], C: [-4, 2, 4], N: [-3, 3, 5], O: [-2], F: [-1],
+  Na: [1], Mg: [2], Al: [3], Si: [-4, 4], P: [-3, 3, 5], S: [-2, 2, 4, 6], Cl: [-1, 1, 3, 5, 7],
+  K: [1], Ca: [2], Sc: [3], Ti: [2, 3, 4], V: [2, 3, 4, 5], Cr: [2, 3, 6], Mn: [2, 3, 4, 6, 7],
+  Fe: [2, 3, 6], Co: [2, 3], Ni: [2, 3], Cu: [1, 2], Zn: [2], Ga: [3], Ge: [2, 4],
+  As: [-3, 3, 5], Se: [-2, 4, 6], Br: [-1, 1, 3, 5, 7], Rb: [1], Sr: [2], Y: [3], Zr: [4],
+  Nb: [3, 5], Mo: [2, 3, 4, 5, 6], Tc: [4, 7], Ru: [2, 3, 4, 6, 8], Rh: [3], Pd: [2, 4],
+  Ag: [1], Cd: [2], In: [3], Sn: [2, 4], Sb: [-3, 3, 5], Te: [-2, 4, 6], I: [-1, 1, 5, 7],
+  Cs: [1], Ba: [2], La: [3], Ce: [3, 4], Pr: [3], Nd: [3], Pm: [3], Sm: [2, 3], Eu: [2, 3],
+  Gd: [3], Tb: [3], Dy: [3], Ho: [3], Er: [3], Tm: [3], Yb: [2, 3], Lu: [3], Hf: [4],
+  Ta: [5], W: [2, 3, 4, 5, 6], Re: [4, 6, 7], Os: [4, 8], Ir: [3, 4], Pt: [2, 4], Au: [1, 3],
+  Hg: [1, 2], Tl: [1, 3], Pb: [2, 4], Bi: [3, 5], Po: [-2, 2, 4], At: [-1, 1],
+  Fr: [1], Ra: [2], Ac: [3], Th: [4], Pa: [4, 5], U: [3, 4, 5, 6], Np: [3, 4, 5, 6],
+  Pu: [3, 4, 5, 6], Am: [3, 4, 5, 6], Cm: [3, 4], Bk: [3, 4], Cf: [3], Es: [3], Fm: [3],
+  Md: [2, 3], No: [2, 3], Lr: [3],
+};
+const ELEMENTS = ELEMENTS_RAW.map(([z, sym, fa, en, mass, ions]) => ({ z, sym, fa, en, mass, ions: ION_CHARGE_OVERRIDES[sym] || ions, ...layoutOf(z) }));
 const ELEMENT_BY_Z = new Map(ELEMENTS.map((e) => [e.z, e]));
 const ELEMENT_BY_SYM = new Map(ELEMENTS.map((e) => [e.sym, e]));
+
+// Common / notable isotopes of every element, given as mass numbers (A).
+// Neutron number is always computed as N = A − Z.
+const ISOTOPES = {
+  H: [1, 2, 3], He: [3, 4], Li: [6, 7], Be: [9], B: [10, 11], C: [12, 13, 14], N: [14, 15], O: [16, 17, 18],
+  F: [19], Ne: [20, 21, 22], Na: [23], Mg: [24, 25, 26], Al: [27], Si: [28, 29, 30], P: [31], S: [32, 33, 34, 36],
+  Cl: [35, 37], Ar: [36, 38, 40], K: [39, 40, 41], Ca: [40, 42, 44, 46], Sc: [45], Ti: [46, 47, 48, 49, 50], V: [50, 51],
+  Cr: [50, 52, 53, 54], Mn: [55], Fe: [54, 56, 57, 58], Co: [59], Ni: [58, 60, 61, 62, 64], Cu: [63, 65], Zn: [64, 66, 67, 68],
+  Ga: [69, 71], Ge: [70, 72, 73, 74], As: [75], Se: [74, 76, 77, 78, 80, 82], Br: [79, 81], Kr: [78, 80, 82, 83, 84, 86],
+  Rb: [85, 87], Sr: [84, 86, 87, 88], Y: [89], Zr: [90, 91, 92, 94], Nb: [93], Mo: [92, 94, 95, 96, 97, 98, 100], Tc: [97, 98, 99],
+  Ru: [96, 98, 99, 100, 101, 102, 104], Rh: [103], Pd: [102, 104, 105, 106, 108, 110], Ag: [107, 109], Cd: [106, 108, 110, 111, 112, 114],
+  In: [113, 115], Sn: [112, 114, 115, 116, 117, 118, 119, 120, 122, 124], Sb: [121, 123], Te: [120, 122, 123, 124, 125, 126, 128, 130], I: [127],
+  Xe: [124, 126, 128, 129, 130, 131, 132, 134, 136], Cs: [133], Ba: [130, 132, 134, 135, 136, 137, 138], La: [138, 139], Ce: [136, 138, 140, 142],
+  Pr: [141], Nd: [142, 143, 144, 145, 146, 148, 150], Pm: [145, 147], Sm: [144, 147, 148, 149, 150, 152, 154], Eu: [151, 153],
+  Gd: [152, 154, 155, 156, 157, 158, 160], Tb: [159], Dy: [156, 158, 160, 161, 162, 163, 164], Ho: [165], Er: [162, 164, 166, 167, 168, 170],
+  Tm: [169], Yb: [168, 170, 171, 172, 173, 174, 176], Lu: [175, 176], Hf: [174, 176, 177, 178, 179, 180], Ta: [181], W: [180, 182, 183, 184, 186],
+  Re: [185, 187], Os: [184, 186, 187, 188, 189, 190, 192], Ir: [191, 193], Pt: [190, 192, 194, 195, 196, 198], Au: [197],
+  Hg: [196, 198, 199, 200, 201, 202, 204], Tl: [203, 205], Pb: [204, 206, 207, 208], Bi: [209], Po: [209, 210], At: [210, 211], Rn: [222],
+  Fr: [223], Ra: [226], Ac: [227], Th: [232], Pa: [231], U: [234, 235, 238], Np: [237], Pu: [239, 244], Am: [241, 243], Cm: [243, 244, 247],
+  Bk: [247], Cf: [251], Es: [252], Fm: [257], Md: [258], No: [259], Lr: [266], Rf: [267], Db: [268], Sg: [269], Bh: [270], Hs: [269], Mt: [278],
+  Ds: [281], Rg: [282], Cn: [285], Nh: [286], Fl: [289], Mc: [290], Lv: [293], Ts: [294], Og: [294],
+};
+function isotopeList(el) {
+  return ISOTOPES[el.sym] || [Math.round(el.mass)];
+}
+// N = A − Z for a chosen isotope; otherwise the mass-number estimate from the average atomic mass.
+function neutronInfo(el, isotopeA) {
+  if (isotopeA) {
+    return { exact: true, A: isotopeA, neutrons: isotopeA - el.z, label: `${el.sym}-${isotopeA}` };
+  }
+  const A = Math.max(el.z, Math.round(el.mass));
+  return { exact: false, A, neutrons: Math.max(0, A - el.z), label: 'میانگین/تخمینی' };
+}
 
 // ------------------------- chemistry utilities -------------------------
 function parseFormula(formula) {
@@ -244,12 +308,49 @@ function atomCounts(formula) {
   return valid ? counts : {};
 }
 function isGasFormula(f) {
-  const gases = new Set(['H2', 'O2', 'N2', 'Cl2', 'F2', 'CO', 'CO2', 'SO2', 'SO3', 'NO', 'NO2', 'N2O', 'NH3', 'CH4', 'C2H2', 'C2H4', 'C2H6', 'C3H8', 'C4H10', 'HCl', 'HF', 'HBr', 'HI', 'H2S', 'CS2', 'O3', 'C2H5OH']);
+  // C2H5OH (ethanol) is a liquid at ordinary conditions, so it is not in this list.
+  const gases = new Set(['H2', 'O2', 'N2', 'Cl2', 'F2', 'CO', 'CO2', 'SO2', 'SO3', 'NO', 'NO2', 'N2O', 'NH3', 'CH4', 'C2H2', 'C2H4', 'C2H6', 'C3H8', 'C4H10', 'HCl', 'HF', 'HBr', 'HI', 'H2S', 'CS2', 'O3']);
   return gases.has(f) || (f.startsWith('C') && /^C\d*H\d+$/.test(f) && atomCounts(f).C <= 4);
 }
 
 const ORBITALS = [['1s', 2], ['2s', 2], ['2p', 6], ['3s', 2], ['3p', 6], ['4s', 2], ['3d', 10], ['4p', 6], ['5s', 2], ['4d', 10], ['5p', 6], ['6s', 2], ['4f', 14], ['5d', 10], ['6p', 6], ['7s', 2], ['5f', 14], ['6d', 10], ['7p', 6]];
+// Known ground-state electron configuration exceptions (experimentally established).
+// Each entry lists the subshell occupancies outside the largest noble-gas core below Z.
+const CONFIG_EXCEPTIONS = {
+  24: [['3d', 5], ['4s', 1]],                 // Cr
+  29: [['3d', 10], ['4s', 1]],                // Cu
+  41: [['4d', 4], ['5s', 1]],                 // Nb
+  42: [['4d', 5], ['5s', 1]],                 // Mo
+  44: [['4d', 7], ['5s', 1]],                 // Ru
+  45: [['4d', 8], ['5s', 1]],                 // Rh
+  46: [['4d', 10]],                           // Pd (empty 5s)
+  47: [['4d', 10], ['5s', 1]],                // Ag
+  57: [['5d', 1], ['6s', 2]],                 // La
+  58: [['4f', 1], ['5d', 1], ['6s', 2]],      // Ce
+  64: [['4f', 7], ['5d', 1], ['6s', 2]],      // Gd
+  78: [['4f', 14], ['5d', 9], ['6s', 1]],     // Pt
+  79: [['4f', 14], ['5d', 10], ['6s', 1]],    // Au
+  89: [['6d', 1], ['7s', 2]],                 // Ac
+  90: [['6d', 2], ['7s', 2]],                 // Th
+  91: [['5f', 2], ['6d', 1], ['7s', 2]],      // Pa
+  92: [['5f', 3], ['6d', 1], ['7s', 2]],      // U
+  93: [['5f', 4], ['6d', 1], ['7s', 2]],      // Np
+  96: [['5f', 7], ['6d', 1], ['7s', 2]],      // Cm
+  103: [['5f', 14], ['7s', 2], ['7p', 1]],    // Lr
+};
+const NOBLE_CORE_ORDER = [86, 54, 36, 18, 10, 2];
 function fillConfig(electrons) {
+  const exc = CONFIG_EXCEPTIONS[electrons];
+  if (exc) {
+    const coreZ = NOBLE_CORE_ORDER.find((n) => n < electrons) || 0;
+    const list = coreZ ? fillConfig(coreZ).map((o) => ({ label: o.label, e: o.e })) : [];
+    for (const [label, e] of exc) {
+      const found = list.find((o) => o.label === label);
+      if (found) found.e = e;
+      else if (e > 0) list.push({ label, e });
+    }
+    return list;
+  }
   const out = [];
   let left = electrons;
   for (const [label, cap] of ORBITALS) {
@@ -413,18 +514,38 @@ function destroyRig(rig) {
   if (!rig) return;
   const i = liveScenes.indexOf(rig);
   if (i >= 0) liveScenes.splice(i, 1);
+  // 1) stop observers and remove every event listener (OrbitControls removes its
+  //    pointer/wheel/contextmenu listeners from the canvas in dispose()).
   try { rig.ro.disconnect(); } catch (e) { /* ignore */ }
-  const seen = new Set();
-  rig.scene.traverse((obj) => {
-    if (obj.geometry && !seen.has(obj.geometry)) { seen.add(obj.geometry); obj.geometry.dispose(); }
-    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
-    for (const m of mats) {
-      if (m.map) m.map.dispose();
-      m.dispose();
-    }
-  });
-  rig.renderer.dispose();
+  try { rig.controls.dispose(); } catch (e) { /* ignore */ }
+  // 2) free geometries, materials and all textures of the scene graph.
+  const seenGeo = new Set();
+  const seenMat = new Set();
+  const textures = new Set();
+  const TEX_SLOTS = ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'specularMap', 'envMap', 'aoMap', 'lightMap', 'gradientMap', 'displacementMap'];
+  if (rig.scene) {
+    rig.scene.traverse((obj) => {
+      if (obj.geometry && !seenGeo.has(obj.geometry)) { seenGeo.add(obj.geometry); obj.geometry.dispose(); }
+      const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+      for (const m of mats) {
+        if (seenMat.has(m)) continue;
+        seenMat.add(m);
+        for (const key of TEX_SLOTS) {
+          if (m[key] && m[key].isTexture && !textures.has(m[key])) { textures.add(m[key]); m[key].dispose(); }
+        }
+        m.dispose();
+      }
+      if (obj.isLight && obj.dispose) obj.dispose();
+    });
+    rig.scene.clear();
+  }
+  // 3) cached glow textures are shared between scenes; clear the cache so a rebuild makes fresh ones
+  for (const k in _glowTexCache) { try { _glowTexCache[k].dispose(); } catch (e) { /* ignore */ } delete _glowTexCache[k]; }
+  rig.update = null;
+  // 4) release the WebGL context and detach the canvas
+  try { rig.renderer.dispose(); } catch (e) { /* ignore */ }
   try { rig.renderer.forceContextLoss(); } catch (e) { /* ignore */ }
+  try { rig.renderer.domElement.remove(); } catch (e) { /* ignore */ }
   if (rig.container && rig.container._rig === rig) delete rig.container._rig;
 }
 
@@ -526,6 +647,17 @@ function initShell() {
     state.activeTab = tab;
     navBtns.forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
+    // release the WebGL scenes of tabs that are now hidden: controls, listeners,
+    // geometries, materials, textures and the ResizeObserver are all freed in destroyRig.
+    const activePanel = $(`tab-${tab}`);
+    for (const rig of [...liveScenes]) {
+      const panel = rig.container.closest('.tab-panel');
+      if (panel && panel !== activePanel) {
+        if (atomState.ctx && atomState.ctx.rig === rig) atomState.ctx.rig = null;
+        if (latticeState.rig === rig) latticeState.rig = null;
+        destroyRig(rig);
+      }
+    }
     onTabShown(tab);
     setTimeout(resizeAllRigs, 60);
   };
@@ -536,7 +668,6 @@ function initShell() {
 // =====================================================================
 //  MODULE 1A — 3D ATOM MODEL (TRANSPARENT BOWL + SCHRÖDINGER CLOUD)
 // =====================================================================
-const BOWL_ZS = ELEMENTS.filter((e) => e.z <= 36 || [47, 53, 55, 56, 79, 82].includes(e.z)).map((e) => e.z);
 const ATOM_RADII = {
   H: 53, He: 31, Li: 167, Be: 112, B: 87, C: 77, N: 75, O: 73, F: 71, Ne: 58, Na: 190, Mg: 160, Al: 118, Si: 111, P: 98, S: 88, Cl: 99, Ar: 71,
   K: 243, Ca: 197, Sc: 162, Ti: 147, V: 134, Cr: 128, Mn: 127, Fe: 126, Co: 125, Ni: 124, Cu: 128, Zn: 134, Ga: 122, Ge: 122, As: 121, Se: 116, Br: 114, Kr: 88,
@@ -545,14 +676,14 @@ const ATOM_RADII = {
 function atomRadiusPm(el) {
   return ATOM_RADII[el.sym] || Math.round(55 + Object.keys(shellsOf(el.z)).length * 38 + el.z * 0.25);
 }
-const atomState = { z: 11, mode: 'bowl', labels: true, showElectrons: true };
+const atomState = { z: 11, mode: 'bowl', labels: true, showElectrons: true, isotopeA: null };
 const SUB_COLORS = { s: 0x22d3ee, p: 0x60a5fa, d: 0xa78bfa, f: 0xfb923c };
 const SUB_HEX = { s: '#22d3ee', p: '#60a5fa', d: '#a78bfa', f: '#fb923c' };
 const SUBSHELL_CAP = { s: 2, p: 6, d: 10, f: 14 };
 const SUBSHELL_L = { s: 0, p: 1, d: 2, f: 3 };
 const ATOM_MODE_NOTES = {
-  bowl: 'مدل کاسه‌ای: کاسه شفاف است. هر حلقه یک لایه (n) است و به کمان‌های زیرلایه s، p، d و f کنار هم تقسیم شده است. الکترون‌ها داخل هر کمان و در همان زیرلایه می‌مانند. رنگ‌ها: s فیروزه‌ای، p آبی، d بنفش، f نارنجی.',
-  cloud: 'مدل ابر الکترونی شرودینگر: هر نقطه یک احتمال برای یافتن الکترون است. ابر s کروی، p دمبلی، d چهارپر و f پیچیده‌تر است. رنگ هر نقطه زیرلایه را نشان می‌دهد.',
+  bowl: 'مدل آرایش زیرلایه‌ای: هسته در مرکز است. هر حلقه یک لایه (n) است و الکترون‌ها به‌صورت گلوله‌های فیروزه‌ای روی کمان هر زیرلایه (s، p، d، f) کنار هم قرار می‌گیرند. برچسب هر زیرلایه (مانند 2p⁶) با خط راهنما به کمان آن وصل است.',
+  cloud: 'نمایش تقریبی از توزیع احتمال حضور الکترون: هر نقطه نشان‌دهنده احتمال یافتن الکترون در فضای اطراف هسته است. شکل ابر با نوع اوربیتال و زیرلایه (s کروی، p دمبلی، d چهارپر، f پیچیده‌تر) تغییر می‌کند. این نما مسیر واقعی حرکت الکترون نیست و شبیه‌سازی دقیق کوانتومی هم نیست؛ فقط یک تصویر آموزشی از چگالی احتمال است.',
 };
 
 function updateAtomInfo() {
@@ -567,156 +698,354 @@ function updateAtomInfo() {
   $('bowlInfoConfig').textContent = configText(cfgList);
   $('bowlInfoRadius').textContent = `${toFa(atomR)} pm (تخمینی)`;
   $('bowlInfoNobleGas').textContent = nobleCoreText(el.z, cfgList);
+  const ni = neutronInfo(el, atomState.isotopeA);
+  if ($('bowlInfoNeutrons')) {
+    $('bowlInfoNeutrons').textContent = ni.exact
+      ? `${toFa(ni.neutrons)} (ایزوتوپ ${ni.label}، A = ${toFa(ni.A)}، Z = ${toFa(el.z)})`
+      : `~${toFa(ni.neutrons)} (میانگین/تخمینی، بدون ایزوتوپ انتخابی)`;
+  }
   const breakdown = sortSubshells(cfgList)
     .map((o) => `<span class="badge subshell-badge sub-${o.label[1]}">${o.label}${sup(o.e)} — ${toFa(o.e)} e⁻</span>`).join('');
   $('bowlSubshellBreakdownList').innerHTML = breakdown || '<span class="badge">—</span>';
+  updateAtomPosterInfo(el, cfgList);
   const note = $('atomModeNote');
   if (note) note.textContent = ATOM_MODE_NOTES[atomState.mode] || '';
 }
 
-// text drawn flat on the bowl surface (lies on the liquid like the textbook picture)
-function makeFlatLabel(text, { height = 0.3, fontSize = 56, color = '#083344' } = {}) {
+function updateAtomPosterInfo(el, cfgList) {
+  const title = $('atomPosterTitle');
+  if (title) title.textContent = `${el.en} (${el.sym}) - Atomic Number ${el.z}`;
+  const box = $('atomPosterPanel');
+  if (!box) return;
+  const ni = neutronInfo(el, atomState.isotopeA);
+  const neutrons = ni.neutrons;
+  const shells = shellsOfConfig(cfgList);
+  const shellCfg = Object.keys(shells).sort((a, b) => a - b).map((n) => shells[n]).join(' - ');
+  const massTxt = el.mass >= 20 ? el.mass.toFixed(1) : el.mass.toFixed(2);
+  const subTotals = ['s', 'p', 'd', 'f']
+    .map((t) => ({ t, n: cfgList.filter((o) => o.label[1] === t).reduce((s, o) => s + o.e, 0) }))
+    .filter((x) => x.n > 0);
+  const grouped = subTotals.map((x) => `${x.t}=${x.n}`).join(' • ');
+  let kind = `${el.block}-block element`;
+  if (el.group === 18) kind = 'Noble Gas';
+  else if (el.group === 17) kind = 'Halogen';
+  else if (el.group === 1 && el.sym !== 'H') kind = 'Alkali Metal';
+  else if (el.group === 2) kind = 'Alkaline Earth Metal';
+  box.innerHTML = `
+    <div class="atom-poster-col">
+      <h4>NUCLEUS</h4>
+      <p>Protons: <strong>${el.z}</strong></p>
+      <p>Neutrons: <strong>${ni.exact ? neutrons : '~' + neutrons}</strong> <span class="atom-poster-note">${ni.exact ? `(${el.sym}-${ni.A}: N = A − Z = ${ni.A} − ${el.z})` : '(average / estimated)'}</span></p>
+      <p>Atomic Mass:</p>
+      <p><strong>${ni.exact ? `${ni.A} u (isotope)` : `~${massTxt} u (average)`}</strong></p>
+    </div>
+    <div class="atom-poster-col">
+      <h4>ELECTRONS</h4>
+      <p class="atom-poster-count">(${el.z} Total)</p>
+      <p class="atom-poster-config">${configText(cfgList)}</p>
+      <p>Grouped by Subshell:</p>
+      <p class="atom-poster-grouped">${grouped}</p>
+    </div>
+    <div class="atom-poster-col">
+      <h4>${el.en.toUpperCase()} <span>(${el.z}${el.sym})</span></h4>
+      <p>Shell Configuration:</p>
+      <p><strong>${shellCfg}</strong></p>
+      <p class="atom-poster-kind">${kind} • Period ${el.period}</p>
+    </div>`;
+}
+
+// 3D subshell atom (like the reference picture): a glowing nucleus in the middle,
+// one luminous ring per shell (n) with a plaque "n = 1 (K Shell)", a bright arc for every
+// subshell (s, p, d, f) with glossy cyan electrons side by side, and callout labels (1s², 2p⁶, ...)
+// connected to each subshell arc with a thin leader line.
+const SHELL_LETTERS = 'KLMNOPQ';
+const RING_CYAN = 0x35d6f0;
+const ARC_CYAN = 0x7df3ff;
+const _glowTexCache = {};
+
+function makeGlowTexture(color = '#38e8ff') {
+  if (_glowTexCache[color]) return _glowTexCache[color];
   const canvas = document.createElement('canvas');
-  const font = `800 ${fontSize}px "Vazirmatn", "Plus Jakarta Sans", sans-serif`;
-  const m = canvas.getContext('2d');
-  m.font = font;
-  const tw = Math.ceil(m.measureText(text).width);
-  canvas.width = tw + 20;
-  canvas.height = fontSize + 20;
-  const c = canvas.getContext('2d');
-  c.font = font;
-  c.fillStyle = color;
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(text, canvas.width / 2, canvas.height / 2 + 3);
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, color);
+  grd.addColorStop(0.28, color + '99');
+  grd.addColorStop(0.62, color + '2e');
+  grd.addColorStop(1, color + '00');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(height * canvas.width / canvas.height, height), mat);
-  mesh.rotation.x = -Math.PI / 2;
-  return mesh;
+  _glowTexCache[color] = tex;
+  return tex;
+}
+
+function makeGlowSprite(color, size) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeGlowTexture(color), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  sp.scale.set(size, size, 1);
+  return sp;
 }
 
 function makeNucleusCluster(scale = 1) {
   const nucleus = new THREE.Group();
-  const NCL = 13;
+  const NCL = 14;
   for (let i = 0; i < NCL; i++) {
     const y = 1 - (i / (NCL - 1)) * 2;
     const rr = Math.sqrt(Math.max(0, 1 - y * y));
     const th = i * 2.399963;
-    const s = makeSphere(0.085 * scale, i % 2 ? 0xf1f5f9 : 0xef4444, { roughness: 0.3, metalness: 0.1, emissive: i % 2 ? 0x94a3b8 : 0xb91c1c, emissiveIntensity: 0.25 });
-    s.position.set(Math.cos(th) * rr * 0.19 * scale, y * 0.14 * scale, Math.sin(th) * rr * 0.19 * scale);
+    const proton = i % 2 === 0;
+    const s = makeSphere(0.078 * scale, proton ? 0xf0474f : 0xf1f5f9, {
+      roughness: 0.28, metalness: 0.05,
+      emissive: proton ? 0xb91c1c : 0x94a3b8, emissiveIntensity: 0.35,
+    });
+    s.position.set(Math.cos(th) * rr * 0.2 * scale, y * 0.155 * scale, Math.sin(th) * rr * 0.2 * scale);
     nucleus.add(s);
   }
+  nucleus.add(makeGlowSprite('#ff5f6d', 1.1 * scale));
   return nucleus;
 }
 
-// One bowl-style atom: a TRANSPARENT red-orange hemisphere bowl. Each shell ring (n) is split
-// into side-by-side arcs for its subshells (s, p, d, f). Electrons stay inside their own arc.
+// نیم‌کره شیشه‌ای زیر هر حلقه (کاسه) با درخشش لبه‌ای
+function makeBowlShell(rk) {
+  const geo = new THREE.SphereGeometry(rk, 72, 32, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uColor: { value: new THREE.Color(RING_CYAN) } },
+    vertexShader: `
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float a = 0.03 + pow(f, 2.2) * 0.34;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
 function buildBowlObject(cfgList) {
   const group = new THREE.Group();
-  const R = 1;
   const shells = shellsOfConfig(cfgList);
   const maxShell = Math.max(1, ...Object.keys(shells).map(Number));
-
-  const bowl = new THREE.Mesh(
-    new THREE.SphereGeometry(R, 72, 36, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xff7a59, roughness: 0.25, metalness: 0.05, side: THREE.DoubleSide, transparent: true, opacity: 0.2, depthWrite: false, emissive: 0x831c1c, emissiveIntensity: 0.3 })
-  );
-  bowl.scale.set(1, 0.82, 1);
-  bowl.renderOrder = 1;
-  group.add(bowl);
-  const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(R, 0.028, 12, 96),
-    new THREE.MeshStandardMaterial({ color: 0xffb09c, roughness: 0.35, metalness: 0.2, emissive: 0x7f1d1d, emissiveIntensity: 0.2, transparent: true, opacity: 0.85 })
-  );
-  rim.rotation.x = Math.PI / 2;
-  group.add(rim);
-  const surface = new THREE.Mesh(
-    new THREE.CircleGeometry(R - 0.02, 72),
-    new THREE.MeshBasicMaterial({ color: 0x8ad7e4, side: THREE.DoubleSide, transparent: true, opacity: 0.15, depthWrite: false })
-  );
-  surface.rotation.x = -Math.PI / 2;
-  surface.position.y = 0.004;
-  surface.renderOrder = 2;
-  group.add(surface);
-
-  const inner = 0.3;
-  const outer = R - 0.1;
-  const ringY = 0.02;
-  const ringGap = 0.05;
-  const spacing = maxShell > 1 ? (outer - inner) / (maxShell - 1) : 0.2;
-  const labelOffset = Math.min(0.085, spacing * 0.36);
+  const rInner = 0.42, rOuter = 1.08;
+  const rkOf = (n) => (maxShell > 1 ? rInner + ((rOuter - rInner) * (n - 1)) / (maxShell - 1) : 0.74);
+  const spacing = maxShell > 1 ? (rOuter - rInner) / (maxShell - 1) : 0.34;
   const electronMeshes = [];
   const orbits = [];
+  const callouts = [];
+  const F_START = (152 * Math.PI) / 180; // front-left end of the ring
+  const F_END = (10 * Math.PI) / 180;    // front-right end of the ring
+  const gap = (7 * Math.PI) / 180;
+  const eRMax = Math.max(0.04, Math.min(0.066, spacing * 0.58));
 
   for (let n = 1; n <= maxShell; n++) {
-    const subs = sortSubshells(cfgList.filter((o) => +o.label[0] === n));
+    const subs = sortSubshells(cfgList.filter((o) => +o.label[0] === n && o.e > 0));
     if (!subs.length) continue;
-    const rk = inner + ((outer - inner) * (n - 1)) / Math.max(1, maxShell - 1);
-    const totalCap = subs.reduce((s, o) => s + SUBSHELL_CAP[o.label[1]], 0);
-    const usable = Math.PI * 2 - subs.length * ringGap;
-    let cursor = -Math.PI / 2 + ringGap / 2;
-    for (const o of subs) {
+    const rk = rkOf(n);
+    // luminous ring of this shell + soft glow band around it
+    const ringLine = new THREE.Mesh(
+      new THREE.RingGeometry(rk - 0.007, rk + 0.007, 180),
+      new THREE.MeshBasicMaterial({ color: RING_CYAN, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+    );
+    ringLine.rotation.x = -Math.PI / 2;
+    group.add(ringLine);
+    const ringGlow = new THREE.Mesh(
+      new THREE.RingGeometry(rk - 0.055, rk + 0.055, 180),
+      new THREE.MeshBasicMaterial({ color: RING_CYAN, side: THREE.DoubleSide, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ringGlow.rotation.x = -Math.PI / 2;
+    group.add(ringGlow);
+    // translucent bowl under this ring (its rim is the ring itself)
+    group.add(makeBowlShell(rk));
+    // shell plaque on the front (bottom) of the ring: "n = 2 (L Shell)"
+    const plaqueH = Math.max(0.085, Math.min(0.115, spacing * 0.72));
+    const plaque = makeLabelSprite(`n = ${n} (${SHELL_LETTERS[n - 1] || '?'} Shell)`, {
+      height: plaqueH, fontSize: 40, color: '#cdf6ff', bg: 'rgba(6,22,40,0.86)', border: 'rgba(56,232,255,0.55)',
+    });
+    plaque.position.set(0, -plaqueH * 1.15, rk + 0.03);
+    plaque.renderOrder = 6;
+    group.add(plaque);
+    // subshell arcs on the front side of the ring
+    const caps = subs.map((o) => SUBSHELL_CAP[o.label[1]]);
+    const totalCap = caps.reduce((a, b) => a + b, 0);
+    const usable = (F_START - F_END) - subs.length * gap;
+    const unit = usable / Math.max(totalCap, 8); // a lone 1s² arc uses only part of the ring
+    let a = F_START;
+    subs.forEach((o, idx) => {
       const type = o.label[1];
-      const cap = SUBSHELL_CAP[type];
-      const span = usable * (cap / totalCap);
-      const start = cursor;
-      const mid = start + span / 2;
-      cursor += span + ringGap;
-      const col = SUB_COLORS[type];
+      const span = caps[idx] * unit;
+      const a1 = a - span;
+      const mid = a1 + span / 2;
+      a = a1 - gap;
       const arc = new THREE.Mesh(
-        new THREE.RingGeometry(rk - 0.026, rk + 0.026, 48, 1, start, span),
-        new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+        new THREE.RingGeometry(rk - 0.02, rk + 0.02, 96, 1, -a, span),
+        new THREE.MeshBasicMaterial({ color: ARC_CYAN, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
       );
       arc.rotation.x = -Math.PI / 2;
-      arc.position.y = ringY;
+      arc.position.y = 0.002;
       group.add(arc);
-      // subshell type label (s, p, d, f) on the middle of the arc
-      const lab = makeFlatLabel(type, { height: 0.16, fontSize: 64, color: SUB_HEX[type] });
-      lab.position.set(Math.cos(mid) * (rk + labelOffset), ringY + 0.02, Math.sin(mid) * (rk + labelOffset));
-      group.add(lab);
-      // electrons: placed side by side inside this subshell arc
+      // electrons: glossy cyan spheres side by side on the arc (plus a soft halo each)
       const count = o.e;
-      const pad = Math.min(span * 0.14, 0.22);
+      const pad = Math.min(span * 0.08, 0.14);
       const eSpan = Math.max(0.001, span - pad * 2);
+      const gapE = eSpan / Math.max(1, count);
+      const eR = Math.max(0.028, Math.min(eRMax, gapE * 0.42));
       for (let i = 0; i < count; i++) {
-        const base = start + pad + eSpan * ((i + 0.5) / count);
-        const e = makeSphere(0.05, 0xe0fbff, { emissive: col, emissiveIntensity: 0.95, roughness: 0.2 });
-        e.position.set(Math.cos(base) * rk, ringY + 0.075, Math.sin(base) * rk);
+        const base = a1 + pad + eSpan * ((i + 0.5) / count);
+        const e = makeSphere(eR, 0x2ee2fb, { emissive: 0x0891b2, emissiveIntensity: 0.95, roughness: 0.18, metalness: 0.05 });
+        e.position.set(Math.cos(base) * rk, 0.02 + eR, Math.sin(base) * rk);
         e.visible = atomState.showElectrons;
         group.add(e);
-        electronMeshes.push(e);
-        orbits.push({ mesh: e, rk, base, amp: Math.min(eSpan / (count * 2.4), 0.11), speed: 1.05 + (n % 2 ? -0.3 : 0.3), phase: i * 1.7 + n * 0.9 });
+        const halo = makeGlowSprite('#2ee2fb', eR * 4.2);
+        halo.position.copy(e.position);
+        halo.visible = atomState.showElectrons;
+        group.add(halo);
+        electronMeshes.push(e, halo);
+        orbits.push({ mesh: e, halo, rk, base, amp: Math.min(eSpan / (count * 5), 0.028), speed: 1.15 + (n % 2 ? -0.35 : 0.35), phase: i * 1.7 + n * 0.9 });
       }
-    }
+      // callout info (label text + anchor at the middle of the arc)
+      const anchor = new THREE.Vector3(Math.cos(mid) * rk, 0.03, Math.sin(mid) * rk);
+      callouts.push({ html: `${n}${type}<sup>${o.e}</sup>`, anchor, side: Math.cos(mid) >= 0 ? 'right' : 'left' });
+    });
   }
-
-  const nucleus = makeNucleusCluster(1);
-  nucleus.position.y = 0.26;
+  const nucleus = makeNucleusCluster(1.12);
   group.add(nucleus);
-  return { group, electronMeshes, orbits };
+  return { group, electronMeshes, orbits, callouts };
 }
 
 function updateBowlElectrons(orbits, t) {
   for (const o of orbits) {
     const a = o.base + Math.sin(t * o.speed + o.phase) * o.amp;
-    o.mesh.position.x = Math.cos(a) * o.rk;
-    o.mesh.position.z = Math.sin(a) * o.rk;
+    const x = Math.cos(a) * o.rk, z = Math.sin(a) * o.rk;
+    o.mesh.position.x = x;
+    o.mesh.position.z = z;
+    if (o.halo) { o.halo.position.x = x; o.halo.position.z = z; }
   }
+}
+
+function atomNucleusText(el) {
+  const ni = neutronInfo(el, atomState.isotopeA);
+  return `Nucleus:<br>${el.z} Protons +<br>${ni.exact ? ni.neutrons : '~' + ni.neutrons} Neutrons ${ni.exact ? `(${ni.A} mass no.)` : '(average est.)'} (<sup>${ni.exact ? ni.A : '~'}</sup>${el.sym})`;
+}
+
+function buildAtomCalloutOverlay(callouts) {
+  const labels = $('atomCalloutLabels'), svg = $('atomCalloutLines');
+  if (!labels || !svg) return [];
+  labels.innerHTML = '';
+  svg.innerHTML = '';
+  const NS = 'http://www.w3.org/2000/svg';
+  return callouts.map((c) => {
+    const el = document.createElement('div');
+    el.className = 'atom-callout' + (c.fixedTop ? ' nucleus' : '');
+    el.setAttribute('dir', 'ltr');
+    el.innerHTML = c.html;
+    labels.appendChild(el);
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('stroke', 'rgba(140, 240, 255, 0.6)');
+    line.setAttribute('stroke-width', '1.1');
+    svg.appendChild(line);
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('r', '2.2');
+    dot.setAttribute('fill', '#a5f6ff');
+    svg.appendChild(dot);
+    return Object.assign({}, c, { el, line, dot });
+  });
+}
+
+let _calloutVec = null;
+function updateAtomCalloutPositions(items, camera, w, h) {
+  if (!items || !items.length || !w || !h) return;
+  if (!_calloutVec) _calloutVec = new THREE.Vector3();
+  const v = _calloutVec;
+  const padX = 14, topPad = 62, bottomPad = 34, minGap = 27;
+  const cols = { left: [], right: [] };
+  for (const it of items) {
+    v.copy(it.anchor).project(camera);
+    it.ax = (v.x * 0.5 + 0.5) * w;
+    it.ay = (-v.y * 0.5 + 0.5) * h;
+    if (it.fixedTop) {
+      it.el.style.left = `${w - padX}px`;
+      it.el.style.top = `${topPad - 8}px`;
+      it.el.style.transform = 'translate(-100%, 0)';
+      const bw = it.el.offsetWidth || 120;
+      const bh = it.el.offsetHeight || 44;
+      const sx = w - padX - bw - 6, sy = topPad - 8 + bh / 2;
+      it.line.setAttribute('x1', sx.toFixed(1)); it.line.setAttribute('y1', sy.toFixed(1));
+      it.line.setAttribute('x2', it.ax.toFixed(1)); it.line.setAttribute('y2', it.ay.toFixed(1));
+      it.dot.setAttribute('cx', it.ax.toFixed(1)); it.dot.setAttribute('cy', it.ay.toFixed(1));
+      continue;
+    }
+    (it.side === 'left' ? cols.left : cols.right).push(it);
+  }
+  for (const side of ['left', 'right']) {
+    const list = cols[side].sort((a, b) => a.ay - b.ay);
+    let y = topPad;
+    for (const it of list) {
+      it.ly = Math.max(it.ay, y);
+      y = it.ly + minGap;
+    }
+    const maxY = h - bottomPad;
+    const overflow = (list.length ? list[list.length - 1].ly : 0) - maxY;
+    if (overflow > 0) {
+      let prev = -Infinity;
+      for (const it of list) {
+        it.ly -= overflow;
+        if (it.ly < topPad) it.ly = topPad;
+        if (it.ly < prev + minGap) it.ly = prev + minGap;
+        prev = it.ly;
+      }
+    }
+    for (const it of list) {
+      const lx = side === 'left' ? padX : w - padX;
+      it.el.style.left = `${lx}px`;
+      it.el.style.top = `${it.ly}px`;
+      it.el.style.transform = side === 'left' ? 'translate(0, -50%)' : 'translate(-100%, -50%)';
+      const bw = it.el.offsetWidth || 34;
+      const sx = side === 'left' ? lx + bw + 4 : lx - bw - 4;
+      it.line.setAttribute('x1', sx.toFixed(1)); it.line.setAttribute('y1', it.ly.toFixed(1));
+      it.line.setAttribute('x2', it.ax.toFixed(1)); it.line.setAttribute('y2', it.ay.toFixed(1));
+      it.dot.setAttribute('cx', it.ax.toFixed(1)); it.dot.setAttribute('cy', it.ay.toFixed(1));
+    }
+  }
+}
+
+function applyAtomLabels() {
+  const on = atomState.labels && atomState.mode === 'bowl';
+  const overlay = $('atomCalloutLabels'), svg = $('atomCalloutLines');
+  if (overlay) overlay.style.display = on ? '' : 'none';
+  if (svg) svg.style.display = on ? '' : 'none';
+  if (atomState.ctx && atomState.ctx.labelsGroup) atomState.ctx.labelsGroup.visible = atomState.labels;
 }
 
 function buildBowlScene() {
   const container = $('bowl-scene-container');
   const el = ELEMENT_BY_Z.get(atomState.z);
   const cfgList = fillConfig(el.z);
-  const atomR = atomRadiusPm(el);
-  const cw = container.clientWidth || 600, ch = container.clientHeight || 400;
+  const cw = container.clientWidth || 600, ch = container.clientHeight || 440;
   const aspect = Math.max(0.5, cw / ch);
-  const tanHalf = Math.tan((42 / 2) * Math.PI / 180);
-  const dist = Math.max(4.5, (1.85 + 0.35) / (tanHalf * aspect));
-  const camPos = [0, dist * 0.42, dist * 0.9];
-  const rig = createThreeScene(container, { camPos, fov: 42 });
+  const fov = 42;
+  const tanHalf = Math.tan((fov / 2) * Math.PI / 180);
+  const dist = Math.max(3.75, 1.45 / (tanHalf * Math.min(1, aspect)));
+  const camPos = [0, dist * 0.62, dist * 0.82];
+  const rig = createThreeScene(container, { camPos, fov });
   if (!rig) return;
 
   const root = new THREE.Group();
@@ -725,18 +1054,25 @@ function buildBowlScene() {
   root.add(b.group);
   const labelsGroup = new THREE.Group();
   root.add(labelsGroup);
-  const lab = makeLabelSprite(`${el.sym} — اتم ${el.fa} (${toFa(atomR)} pm)`, { height: 0.32, fontSize: 44 });
-  lab.position.set(0, -1.25, 0);
-  labelsGroup.add(lab);
-  labelsGroup.visible = atomState.labels;
+  const callouts = [{ fixedTop: true, html: atomNucleusText(el), anchor: new THREE.Vector3(0, 0.16, 0) }].concat(b.callouts);
+  const items = buildAtomCalloutOverlay(callouts);
 
   rig.homePos.set(camPos[0], camPos[1], camPos[2]);
-  rig.homeTarget.set(0, -0.3, 0);
+  rig.homeTarget.set(0, -0.14, 0);
   rig.controls.target.copy(rig.homeTarget);
   rig.controls.update();
+  rig.controls.minDistance = 2.4;
+  rig.controls.maxDistance = 14;
 
-  rig.update = (t) => { updateBowlElectrons(b.orbits, t); };
+  rig.update = (t) => {
+    updateBowlElectrons(b.orbits, t);
+    if (atomState.labels && atomState.mode === 'bowl') {
+      updateAtomCalloutPositions(items, rig.camera, container.clientWidth, container.clientHeight);
+    }
+  };
   atomState.ctx = { rig, electronMeshes: b.electronMeshes, labelsGroup, points: null };
+  applyAtomLabels();
+  updateAtomCalloutPositions(items, rig.camera, container.clientWidth || cw, container.clientHeight || ch);
 }
 
 // ------------------------- Schrödinger electron cloud -------------------------
@@ -857,6 +1193,7 @@ function buildCloudScene() {
 
   rig.update = (t) => { cloud.rotation.y = t * 0.1; };
   atomState.ctx = { rig, electronMeshes: [], labelsGroup, points: cloud };
+  applyAtomLabels();
 }
 
 function buildAtomScene() {
@@ -869,11 +1206,21 @@ function initAtomModule() {
   initAtomModule.done = true;
 
   const elSel = $('bowlElementSelect');
-  elSel.innerHTML = BOWL_ZS.map((z) => {
-    const e = ELEMENT_BY_Z.get(z);
-    return `<option value="${z}">${e.sym} — ${e.fa} (Z = ${z})</option>`;
+  elSel.innerHTML = ELEMENTS.map((e) => {
+    return `<option value="${e.z}">${e.sym} — ${e.fa} (Z = ${e.z})</option>`;
   }).join('');
   elSel.value = String(atomState.z);
+  const isoSel = $('isotopeSelect');
+  const fillIsotopeSelect = () => {
+    if (!isoSel) return;
+    const el = ELEMENT_BY_Z.get(atomState.z);
+    const list = isotopeList(el);
+    isoSel.innerHTML = `<option value="">بدون ایزوتوپ — میانگین/تخمینی (N ≈ ${Math.max(0, Math.round(el.mass) - el.z)})</option>` +
+      list.map((A) => `<option value="${A}">${el.sym}-${A} (A = ${A}، N = ${A - el.z})</option>`).join('');
+    if (!list.includes(atomState.isotopeA)) atomState.isotopeA = null;
+    isoSel.value = atomState.isotopeA ? String(atomState.isotopeA) : '';
+  };
+  fillIsotopeSelect();
   const modeSel = $('atomViewModeSelect');
   modeSel.value = atomState.mode;
   updateAtomInfo();
@@ -881,6 +1228,13 @@ function initAtomModule() {
 
   elSel.addEventListener('change', () => {
     atomState.z = +elSel.value;
+    atomState.isotopeA = null;
+    fillIsotopeSelect();
+    updateAtomInfo();
+    buildAtomScene();
+  });
+  isoSel?.addEventListener('change', () => {
+    atomState.isotopeA = isoSel.value ? +isoSel.value : null;
     updateAtomInfo();
     buildAtomScene();
   });
@@ -893,7 +1247,7 @@ function initAtomModule() {
   $('resetBowlCameraBtn').addEventListener('click', () => atomState.ctx?.rig.resetCamera());
   $('toggleBowlLabelsBtn').addEventListener('click', () => {
     atomState.labels = !atomState.labels;
-    if (atomState.ctx) atomState.ctx.labelsGroup.visible = atomState.labels;
+    applyAtomLabels();
   });
   $('toggleBowlElectronsBtn').addEventListener('click', () => {
     atomState.showElectrons = !atomState.showElectrons;
@@ -908,39 +1262,178 @@ function initAtomModule() {
 //  MODULE 1B — ION FORMATION (RADIUS CHANGE) & CRYSTAL LATTICE
 // =====================================================================
 const ION_CAT = {
-  Li: { charge: 1, ionR: 76, color: 0xf472b6 },
-  Na: { charge: 1, ionR: 102, color: 0x60a5fa },
-  K: { charge: 1, ionR: 138, color: 0x818cf8 },
-  Rb: { charge: 1, ionR: 152, color: 0xa78bfa },
-  Cs: { charge: 1, ionR: 167, color: 0xc084fc },
-  Ag: { charge: 1, ionR: 115, color: 0xcbd5e1 },
-  Mg: { charge: 2, ionR: 72, color: 0x38bdf8 },
-  Ca: { charge: 2, ionR: 100, color: 0xfbbf24 },
-  Sr: { charge: 2, ionR: 118, color: 0xf59e0b },
-  Ba: { charge: 2, ionR: 135, color: 0xfde047 },
-  Fe: { charge: 2, ionR: 78, color: 0xf87171 },
-  Co: { charge: 2, ionR: 75, color: 0x60a5fa },
-  Ni: { charge: 2, ionR: 69, color: 0x22c55e },
-  Mn: { charge: 2, ionR: 83, color: 0xfb7185 },
-  Zn: { charge: 2, ionR: 74, color: 0x94a3b8 },
-  Pb: { charge: 2, ionR: 119, color: 0x64748b },
+  Li: { charge: 1, ionR: 76 }, Na: { charge: 1, ionR: 102 }, K: { charge: 1, ionR: 138 }, Rb: { charge: 1, ionR: 152 }, Cs: { charge: 1, ionR: 167 },
+  Fr: { charge: 1, ionR: 180 }, Cu: { charge: 1, ionR: 77 }, Ag: { charge: 1, ionR: 115 }, Tl: { charge: 1, ionR: 150 },
+  Be: { charge: 2, ionR: 45 }, Mg: { charge: 2, ionR: 72 }, Ca: { charge: 2, ionR: 100 }, Sr: { charge: 2, ionR: 118 }, Ba: { charge: 2, ionR: 135 },
+  Ra: { charge: 2, ionR: 148 }, Mn: { charge: 2, ionR: 83 }, Fe: { charge: 2, ionR: 78 }, Co: { charge: 2, ionR: 75 }, Ni: { charge: 2, ionR: 69 },
+  Zn: { charge: 2, ionR: 74 }, Cd: { charge: 2, ionR: 95 }, Pd: { charge: 2, ionR: 86 }, Hg: { charge: 2, ionR: 102 }, Pb: { charge: 2, ionR: 119 }, Eu: { charge: 2, ionR: 117 },
+  Al: { charge: 3, ionR: 53.5 }, Sc: { charge: 3, ionR: 74.5 }, V: { charge: 3, ionR: 64 }, Cr: { charge: 3, ionR: 61.5 }, Ga: { charge: 3, ionR: 62 },
+  Rh: { charge: 3, ionR: 66.5 }, Y: { charge: 3, ionR: 90 }, La: { charge: 3, ionR: 103 }, Pr: { charge: 3, ionR: 99 }, Nd: { charge: 3, ionR: 98.3 },
+  Pm: { charge: 3, ionR: 97 }, Sm: { charge: 3, ionR: 95.8 }, Gd: { charge: 3, ionR: 93.8 }, Tb: { charge: 3, ionR: 92.3 }, Dy: { charge: 3, ionR: 91.2 },
+  Ho: { charge: 3, ionR: 90.1 }, Er: { charge: 3, ionR: 89 }, Tm: { charge: 3, ionR: 88 }, Yb: { charge: 3, ionR: 86.8 }, Lu: { charge: 3, ionR: 86.1 },
+  Ac: { charge: 3, ionR: 112 }, Es: { charge: 3, ionR: 92.8 }, Fm: { charge: 3, ionR: 92 }, Md: { charge: 3, ionR: 91 }, No: { charge: 3, ionR: 90 }, Lr: { charge: 3, ionR: 88.1 },
+  Ti: { charge: 4, ionR: 60.5 }, Zr: { charge: 4, ionR: 72 }, Hf: { charge: 4, ionR: 71 }, Ge: { charge: 4, ionR: 53 }, Sn: { charge: 4, ionR: 69 },
+  Mo: { charge: 4, ionR: 65 }, Tc: { charge: 4, ionR: 64.5 }, Ru: { charge: 4, ionR: 62 }, W: { charge: 4, ionR: 66 }, Re: { charge: 4, ionR: 63 },
+  Os: { charge: 4, ionR: 63 }, Ir: { charge: 4, ionR: 62.5 }, Po: { charge: 4, ionR: 94 }, Ce: { charge: 4, ionR: 87 }, Th: { charge: 4, ionR: 94 },
+  Pa: { charge: 4, ionR: 90 }, U: { charge: 4, ionR: 89 }, Np: { charge: 4, ionR: 87 }, Pu: { charge: 4, ionR: 86 }, Am: { charge: 4, ionR: 85 },
+  Cm: { charge: 4, ionR: 85 }, Bk: { charge: 4, ionR: 83 }, Cf: { charge: 4, ionR: 82.1 },
+  Nb: { charge: 4, ionR: 68 }, Ta: { charge: 4, ionR: 68 },
 };
 const ION_AN = {
-  O: { charge: -2, ionR: 140, color: 0xfb7185 },
-  S: { charge: -2, ionR: 184, color: 0xfacc15 },
-  Se: { charge: -2, ionR: 198, color: 0xf97316 },
-  F: { charge: -1, ionR: 133, color: 0x4ade80 },
-  Cl: { charge: -1, ionR: 181, color: 0x34d399 },
-  Br: { charge: -1, ionR: 196, color: 0xfb923c },
-  I: { charge: -1, ionR: 220, color: 0xa78bfa },
+  H: { charge: -1, ionR: 146 }, F: { charge: -1, ionR: 133 }, Cl: { charge: -1, ionR: 181 }, Br: { charge: -1, ionR: 196 }, I: { charge: -1, ionR: 220 },
+  At: { charge: -1, ionR: 227 }, Au: { charge: -1, ionR: 202 },
+  O: { charge: -2, ionR: 140 }, S: { charge: -2, ionR: 184 }, Se: { charge: -2, ionR: 198 }, Te: { charge: -2, ionR: 221 },
+  N: { charge: -3, ionR: 146 },
+  C: { charge: -4, ionR: 142 }, Si: { charge: -4, ionR: 204 },
 };
+// Ionic radii (pm, Shannon-type values) for elements with more than one common monatomic ion charge.
+const ION_RADIUS_BY_CHARGE = {
+  'Ti|2': 86, 'Ti|3': 67, 'Ti|4': 60.5, 'V|2': 79, 'V|3': 64, 'V|4': 58, 'V|5': 54,
+  'Cr|2': 80, 'Cr|3': 61.5, 'Mn|2': 83, 'Mn|3': 64.5, 'Fe|2': 78, 'Fe|3': 64.5,
+  'Co|2': 74.5, 'Co|3': 61, 'Ni|2': 69, 'Ni|3': 56, 'Cu|1': 77, 'Cu|2': 73,
+  'Nb|3': 72, 'Nb|5': 64, 'Mo|4': 65, 'Mo|6': 59, 'Ru|3': 68, 'Ru|4': 62, 'Rh|3': 66.5,
+  'Pd|2': 86, 'Pd|4': 61.5, 'Ag|1': 115, 'Ag|3': 75, 'W|4': 66, 'W|6': 60, 'Re|4': 63, 'Re|7': 53,
+  'Os|4': 63, 'Ir|3': 68, 'Ir|4': 62.5, 'Pt|2': 80, 'Pt|4': 62.5, 'Au|1': 137, 'Au|3': 85, 'Hg|1': 119, 'Hg|2': 102,
+  'Tl|1': 150, 'Tl|3': 88.5, 'Pb|2': 119, 'Pb|4': 77.5, 'Sn|2': 93, 'Sn|4': 69,
+  'Ce|3': 101, 'Ce|4': 87, 'Pa|4': 90, 'Pa|5': 78, 'U|3': 102.5, 'U|4': 89, 'U|5': 76, 'U|6': 73,
+  'Np|3': 101, 'Np|4': 87, 'Np|5': 75, 'Pu|3': 100, 'Pu|4': 86, 'Pu|5': 74, 'Sm|2': 122, 'Sm|3': 95.8,
+  'Eu|2': 117, 'Eu|3': 94.7, 'Yb|2': 102, 'Yb|3': 86.8, 'H|1': 0, 'H|-1': 146,
+};
+function ionRadiusFor(sym, charge) {
+  const key = `${sym}|${charge}`;
+  if (ION_RADIUS_BY_CHARGE[key] !== undefined) return ION_RADIUS_BY_CHARGE[key];
+  if (charge > 0 && ION_CAT[sym]?.charge === charge) return ION_CAT[sym].ionR;
+  if (charge < 0 && ION_AN[sym]?.charge === charge) return ION_AN[sym].ionR;
+  return null;
+}
 const ION_STRUCT_INFO = {
-  rocksalt: { coord: '6:6', short: 'سنگ نمک', type: 'ساختار سنگ نمک (NaCl)' },
-  cscl: { coord: '8:8', short: 'کلرید سزیم', type: 'ساختار کلرید سزیم (CsCl)' },
-  zincblende: { coord: '4:4', short: 'بلندروی', type: 'ساختار بلندروی (ZnS)' },
-  fluorite: { coord: '8:4', short: 'فلوریت', type: 'ساختار فلوریت (CaF₂)' },
-  antifluorite: { coord: '4:8', short: 'آنتی‌فلوریت', type: 'ساختار آنتی‌فلوریت (Na₂O)' },
+  rocksalt: { short: 'سنگ نمک', type: 'ساختار سنگ نمک (NaCl)' },
+  cscl: { short: 'کلرید سزیم', type: 'ساختار کلرید سزیم (CsCl)' },
+  zincblende: { short: 'بلندروی', type: 'ساختار بلندروی (ZnS)' },
+  fluorite: { short: 'فلوریت', type: 'ساختار فلوریت (CaF₂)' },
+  antifluorite: { short: 'آنتی‌فلوریت', type: 'ساختار آنتی‌فلوریت (Na₂O)' },
+  corundum: { short: 'کوراندوم', type: 'ساختار کوراندوم (Al₂O₃)' },
+  rutile: { short: 'روتیل', type: 'ساختار روتیل (TiO₂)' },
 };
+
+// ---------------------------------------------------------------------------
+//  Unit-cell geometry of every structure (step = rC + rA = 1).
+//  sites: [x, y, z, isCation]; vecs: lattice translation vectors; frame: cell frame.
+// ---------------------------------------------------------------------------
+function latticeModel(structure) {
+  const sites = [];
+  let vecs = null, frame = null;
+  const addFcc = (a, isCat) => {
+    for (const x of [0, 1]) for (const y of [0, 1]) for (const z of [0, 1]) sites.push([(x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, isCat]);
+    for (const [x, y, z] of [[0.5, 0.5, 0], [0.5, 0.5, 1], [0.5, 0, 0.5], [0.5, 1, 0.5], [0, 0.5, 0.5], [1, 0.5, 0.5]]) {
+      sites.push([(x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, isCat]);
+    }
+  };
+
+  if (structure === 'cscl') {
+    const a = 2 / Math.sqrt(3);
+    for (const x of [-0.5, 0.5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) sites.push([x * a, y * a, z * a, true]);
+    sites.push([0, 0, 0, false]);
+    vecs = [[a, 0, 0], [0, a, 0], [0, 0, a]];
+    frame = { kind: 'cube', a, b: a, c: a };
+  } else if (structure === 'zincblende' || structure === 'fluorite' || structure === 'antifluorite') {
+    const a = 4 / Math.sqrt(3);
+    const swap = structure === 'antifluorite';
+    addFcc(a, !swap);
+    if (structure === 'zincblende') {
+      for (const [x, y, z] of [[0.25, 0.25, 0.25], [0.75, 0.75, 0.25], [0.75, 0.25, 0.75], [0.25, 0.75, 0.75]]) {
+        sites.push([(x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, swap]);
+      }
+    } else {
+      for (const x of [0.25, 0.75]) for (const y of [0.25, 0.75]) for (const z of [0.25, 0.75]) {
+        sites.push([(x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, swap]);
+      }
+    }
+    vecs = [[a, 0, 0], [0, a, 0], [0, 0, a]];
+    frame = { kind: 'cube', a, b: a, c: a };
+  } else if (structure === 'rutile') {
+    // tetragonal P4_2/mnm (TiO2): cations at (0,0,0) and (1/2,1/2,1/2), u = 0.305, c/a = 0.644
+    const a = 1 / (Math.SQRT2 * 0.305), c = 0.644 * a, u = 0.305;
+    const fracToCart = (fx, fy, fz) => [(fx - 0.5) * a, (fz - 0.5) * c, (fy - 0.5) * a];
+    for (const [fx, fy, fz] of [[0, 0, 0], [0.5, 0.5, 0.5]]) sites.push([...fracToCart(fx, fy, fz), true]);
+    for (const [fx, fy, fz] of [[u, u, 0], [1 - u, 1 - u, 0], [0.5 + u, 0.5 - u, 0.5], [0.5 - u, 0.5 + u, 0.5]]) sites.push([...fracToCart(fx, fy, fz), false]);
+    vecs = [[a, 0, 0], [0, 0, a], [0, c, 0]];
+    frame = { kind: 'cube', a, b: c, c: a };
+  } else if (structure === 'corundum') {
+    // hexagonal R-3c setting (Al2O3): zAl = 0.3522, xO = 0.3062, c/a = 2.73
+    const a = 2.459, c = 6.714;
+    const zAl = 0.3522, xO = 0.3062;
+    const cent = [[0, 0, 0], [2 / 3, 1 / 3, 1 / 3], [1 / 3, 2 / 3, 2 / 3]];
+    const hexToCart = (fx, fy, fz) => [a * ((fx - 0.5) - (fy - 0.5) * 0.5), c * (fz - 0.5), a * (fy - 0.5) * Math.sqrt(3) / 2];
+    const mod1 = (v) => ((v % 1) + 1) % 1;
+    const addSites = (base, isCat) => {
+      for (const [tx, ty, tz] of cent) for (const [bx, by, bz] of base) {
+        const q = hexToCart(mod1(bx + tx), mod1(by + ty), mod1(bz + tz));
+        sites.push([q[0], q[1], q[2], isCat]);
+      }
+    };
+    addSites([[0, 0, zAl], [0, 0, -zAl], [0, 0, 0.5 + zAl], [0, 0, 0.5 - zAl]], true);
+    addSites([[xO, 0, 0.25], [0, xO, 0.25], [-xO, -xO, 0.25], [-xO, 0, 0.75], [0, -xO, 0.75], [xO, xO, 0.75]], false);
+    vecs = [[a, 0, 0], [-a / 2, 0, a * Math.sqrt(3) / 2], [0, c, 0]];
+    const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([fx, fy]) => { const q = hexToCart(fx, fy, 0); return [q[0], q[2]]; });
+    frame = { kind: 'prism', corners, h: c };
+  } else {
+    // rocksalt (NaCl): cations on corners and face centers, anions on edge centers and body center
+    const a = 2;
+    for (let i = 0; i <= 2; i++) for (let j = 0; j <= 2; j++) for (let k = 0; k <= 2; k++) {
+      const halves = (i === 1 ? 1 : 0) + (j === 1 ? 1 : 0) + (k === 1 ? 1 : 0);
+      sites.push([(i * 0.5 - 0.5) * a, (j * 0.5 - 0.5) * a, (k * 0.5 - 0.5) * a, halves % 2 === 0]);
+    }
+    vecs = [[a, 0, 0], [0, a, 0], [0, 0, a]];
+    frame = { kind: 'cube', a, b: a, c: a };
+  }
+  return { sites, vecs, frame };
+}
+
+// Coordination numbers (cation : anion) counted from the actual nearest neighbours
+// in a periodic supercell. cutoff = 1.12 × (shortest cation–anion distance).
+const _coordCache = {};
+function computeLatticeCoord(structure) {
+  if (_coordCache[structure]) return _coordCache[structure];
+  const { sites, vecs } = latticeModel(structure);
+  const R = 2;
+  const countAround = (centerIsCat) => {
+    const center = sites.find((s) => s[3] === centerIsCat);
+    const wantCat = !centerIsCat;
+    // unique neighbour positions (unit-cell sites can repeat under periodic translations)
+    const uniq = new Map();
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) {
+      const tx = i * vecs[0][0] + j * vecs[1][0] + k * vecs[2][0];
+      const ty = i * vecs[0][1] + j * vecs[1][1] + k * vecs[2][1];
+      const tz = i * vecs[0][2] + j * vecs[1][2] + k * vecs[2][2];
+      for (const s of sites) {
+        if (s[3] !== wantCat) continue;
+        const dx = s[0] + tx - center[0], dy = s[1] + ty - center[1], dz = s[2] + tz - center[2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d <= 1e-4) continue;
+        const key = `${Math.round(dx * 1e4)},${Math.round(dy * 1e4)},${Math.round(dz * 1e4)}`;
+        if (!uniq.has(key)) uniq.set(key, d);
+      }
+    }
+    const dists = [...uniq.values()].sort((a, b) => a - b);
+    const dMin = dists[0];
+    const cutoff = dMin * 1.12;
+    return dists.filter((d) => d <= cutoff + 1e-6).length;
+  };
+  const cnCat = countAround(true);
+  const cnAn = countAround(false);
+  const res = { coord: `${cnCat}:${cnAn}`, cnCat, cnAn };
+  _coordCache[structure] = res;
+  return res;
+}
+const STRUCTURE_COORD = {};
+for (const key of Object.keys(ION_STRUCT_INFO)) {
+  const res = computeLatticeCoord(key);
+  STRUCTURE_COORD[key] = res;
+  ION_STRUCT_INFO[key].coord = res.coord;
+}
+// Compounds whose listed structure is predicted from the group / periodic trend, not measured.
+const PREDICTED_STRUCTURE_SYMS = new Set(['Fr', 'At', 'Es', 'Fm', 'Md', 'No', 'Lr', 'Bk', 'Cf']);
 const IONIC_COMPOUND_RAW = [
   ['LiF', 'Li', 'F', 'rocksalt'], ['LiCl', 'Li', 'Cl', 'rocksalt'], ['LiBr', 'Li', 'Br', 'rocksalt'], ['LiI', 'Li', 'I', 'rocksalt'],
   ['Li2O', 'Li', 'O', 'antifluorite'], ['Li2S', 'Li', 'S', 'antifluorite'],
@@ -961,14 +1454,33 @@ const IONIC_COMPOUND_RAW = [
   ['FeO', 'Fe', 'O', 'rocksalt'], ['FeS', 'Fe', 'S', 'rocksalt'],
   ['CoO', 'Co', 'O', 'rocksalt'], ['NiO', 'Ni', 'O', 'rocksalt'], ['MnO', 'Mn', 'O', 'rocksalt'],
   ['PbO', 'Pb', 'O', 'rocksalt'], ['PbS', 'Pb', 'S', 'rocksalt'], ['PbSe', 'Pb', 'Se', 'rocksalt'], ['PbF2', 'Pb', 'F', 'fluorite'],
+  // Representative ionic compounds for the other elements (real structures; predicted by group for Fr, At and 99 to 103)
+  ['NaH', 'Na', 'H', 'rocksalt'], ['Be2C', 'Be', 'C', 'antifluorite'], ['Al2O3', 'Al', 'O', 'corundum'], ['Mg2Si', 'Mg', 'Si', 'antifluorite'],
+  ['Sc2O3', 'Sc', 'O', 'corundum'], ['TiO2', 'Ti', 'O', 'rutile'], ['V2O3', 'V', 'O', 'corundum'], ['Cr2O3', 'Cr', 'O', 'corundum'],
+  ['CuCl', 'Cu', 'Cl', 'zincblende'], ['Ga2O3', 'Ga', 'O', 'corundum'], ['GeO2', 'Ge', 'O', 'rutile'], ['YN', 'Y', 'N', 'rocksalt'],
+  ['ZrO2', 'Zr', 'O', 'fluorite'], ['NbO2', 'Nb', 'O', 'rutile'], ['MoO2', 'Mo', 'O', 'rutile'], ['TcO2', 'Tc', 'O', 'rutile'],
+  ['RuO2', 'Ru', 'O', 'rutile'], ['Rh2O3', 'Rh', 'O', 'corundum'], ['PdF2', 'Pd', 'F', 'rutile'], ['CdO', 'Cd', 'O', 'rocksalt'],
+  ['SnO2', 'Sn', 'O', 'rutile'], ['Na2Te', 'Na', 'Te', 'antifluorite'], ['LaN', 'La', 'N', 'rocksalt'], ['CeO2', 'Ce', 'O', 'fluorite'],
+  ['PrN', 'Pr', 'N', 'rocksalt'], ['NdN', 'Nd', 'N', 'rocksalt'], ['PmN', 'Pm', 'N', 'rocksalt'], ['SmN', 'Sm', 'N', 'rocksalt'],
+  ['EuO', 'Eu', 'O', 'rocksalt'], ['GdN', 'Gd', 'N', 'rocksalt'], ['TbN', 'Tb', 'N', 'rocksalt'], ['DyN', 'Dy', 'N', 'rocksalt'],
+  ['HoN', 'Ho', 'N', 'rocksalt'], ['ErN', 'Er', 'N', 'rocksalt'], ['TmN', 'Tm', 'N', 'rocksalt'], ['YbN', 'Yb', 'N', 'rocksalt'],
+  ['LuN', 'Lu', 'N', 'rocksalt'], ['HfO2', 'Hf', 'O', 'fluorite'], ['TaO2', 'Ta', 'O', 'rutile'], ['WO2', 'W', 'O', 'rutile'],
+  ['ReO2', 'Re', 'O', 'rutile'], ['OsO2', 'Os', 'O', 'rutile'], ['IrO2', 'Ir', 'O', 'rutile'], ['CsAu', 'Cs', 'Au', 'cscl'],
+  ['HgF2', 'Hg', 'F', 'fluorite'], ['TlCl', 'Tl', 'Cl', 'cscl'], ['PoO2', 'Po', 'O', 'fluorite'], ['NaAt', 'Na', 'At', 'rocksalt'],
+  ['FrCl', 'Fr', 'Cl', 'cscl'], ['RaF2', 'Ra', 'F', 'fluorite'], ['AcN', 'Ac', 'N', 'rocksalt'], ['ThO2', 'Th', 'O', 'fluorite'],
+  ['PaO2', 'Pa', 'O', 'fluorite'], ['UO2', 'U', 'O', 'fluorite'], ['NpO2', 'Np', 'O', 'fluorite'], ['PuO2', 'Pu', 'O', 'fluorite'],
+  ['AmO2', 'Am', 'O', 'fluorite'], ['CmO2', 'Cm', 'O', 'fluorite'], ['BkO2', 'Bk', 'O', 'fluorite'], ['CfO2', 'Cf', 'O', 'fluorite'],
+  ['EsN', 'Es', 'N', 'rocksalt'], ['FmN', 'Fm', 'N', 'rocksalt'], ['MdN', 'Md', 'N', 'rocksalt'], ['NoN', 'No', 'N', 'rocksalt'], ['LrN', 'Lr', 'N', 'rocksalt'],
 ];
 const IONIC_COMPOUNDS = IONIC_COMPOUND_RAW.map(([formula, cs, as, structure]) => {
   const cEl = ELEMENT_BY_SYM.get(cs), aEl = ELEMENT_BY_SYM.get(as);
   const c = ION_CAT[cs], a = ION_AN[as];
+  const co = STRUCTURE_COORD[structure];
   return {
     formula, structure,
-    coord: ION_STRUCT_INFO[structure].coord,
+    coord: co.coord, cnCat: co.cnCat, cnAn: co.cnAn,
     type: ION_STRUCT_INFO[structure].type,
+    predicted: PREDICTED_STRUCTURE_SYMS.has(cs) || PREDICTED_STRUCTURE_SYMS.has(as),
     cation: { sym: cs, fa: cEl.fa, charge: c.charge, atomR: atomRadiusPm(cEl), ionR: c.ionR, color: c.color },
     anion: { sym: as, fa: aEl.fa, charge: a.charge, atomR: atomRadiusPm(aEl), ionR: a.ionR, color: a.color },
   };
@@ -980,6 +1492,19 @@ const latticeState = { elemSym: 'Na', compoundIdx: 0, stage: 'ion', rig: null };
 
 function compoundsForElement(sym) {
   return IONIC_COMPOUNDS.map((p, i) => ({ p, i })).filter(({ p }) => p.cation.sym === sym || p.anion.sym === sym);
+}
+
+// short reason when an element has no simple ionic lattice in the data
+function ionMissingNote(sym) {
+  const el = ELEMENT_BY_SYM.get(sym);
+  if (!el) return 'برای این عنصر ترکیب یونی شناخته‌شده‌ای وجود ندارد.';
+  if (NOBLE.some(([z]) => z === el.z)) {
+    return `${el.fa} (${sym}) یک گاز نجیب است و ترکیب یونی نمی‌سازد؛ پس شبکه بلوری یونی ندارد.`;
+  }
+  if (el.z >= 104) {
+    return `${el.fa} (${sym}) یک عنصر فوق‌سنگین است که فقط در مقدار بسیار کم ساخته شده و شبکه بلوری یونی شناخته‌شده‌ای ندارد.`;
+  }
+  return `برای ${el.fa} (${sym}) ترکیب یونی ساده با ساختار بلوری شناخته‌شده در این بخش وجود ندارد؛ ترکیب‌های رایج آن ساختار بلوری دیگری دارند یا بیشتر کووالانسی‌اند.`;
 }
 
 // electron configuration of the atom and of the ion that comes from it
@@ -995,26 +1520,35 @@ function ionEndInfo(sym, charge) {
 function latticeExplanation(p) {
   const c = ionLabel(p.cation.sym, p.cation.charge);
   const a = ionLabel(p.anion.sym, p.anion.charge);
+  const cnC = toFa(p.cnCat), cnA = toFa(p.cnAn);
   const base = `یون ${c} (شعاع ${toFa(p.cation.ionR)} pm) از اتم ${p.cation.fa} (${toFa(p.cation.atomR)} pm) کوچک‌تر و یون ${a} (شعاع ${toFa(p.anion.ionR)} pm) از اتم ${p.anion.fa} (${toFa(p.anion.atomR)} pm) بزرگ‌تر است.`;
+  const pred = p.predicted ? ' توجه: ساختار این ترکیب پیش‌بینی‌شده است (بر پایه گروه عنصر و روند تناوبی) و به‌طور تجربی تأیید نشده است.' : '';
+  const countTxt = `شمارش همسایه‌های نزدیک در سلول واحد با فاصلهٔ تعریف‌شده (cutoff) نشان می‌دهد هر یون ${c} با ${cnC} یون ${a} و هر یون ${a} با ${cnA} یون ${c} احاطه شده است؛ پس عدد کوئوردیناسیون ${p.coord.split(':').map(toFa).join(':')} است.`;
   if (p.structure === 'cscl') {
-    return `در شبکه بلوری ${p.formula}، هر یون ${c} در گوشه‌های مکعب و در مرکز هر مکعب یک یون ${a} قرار دارد؛ عدد کوئوردیناسیون ۸:۸ است. ${base}`;
+    return `در شبکه بلوری ${p.formula}، هر یون ${c} در گوشه‌های مکعب و در مرکز هر مکعب یک یون ${a} قرار دارد. ${countTxt} ${base}${pred}`;
   }
   if (p.structure === 'zincblende') {
-    return `در شبکه بلوری ${p.formula}، هر یون ${c} با ۴ یون ${a} در گوشه‌های یک چهاروجهی و هر یون ${a} با ۴ یون ${c} احاطه شده است (${p.type}). ${base}`;
+    return `در شبکه بلوری ${p.formula}، یون‌های ${c} آرایش مکعبی با وجوه مرکزی دارند و یون‌های ${a} در نصف حفره‌های چهاروجهی قرار می‌گیرند (${p.type}). ${countTxt} ${base}${pred}`;
   }
   if (p.structure === 'fluorite') {
-    return `در شبکه بلوری ${p.formula}، یون‌های ${c} آرایش مکعبی با وجوه مرکزی دارند و هر یون ${c} با ۸ یون ${a} و هر یون ${a} با ۴ یون ${c} احاطه شده است (${p.type}). ${base}`;
+    return `در شبکه بلوری ${p.formula}، یون‌های ${c} آرایش مکعبی با وجوه مرکزی دارند و یون‌های ${a} همهٔ حفره‌های چهاروجهی را پر می‌کنند (${p.type}). ${countTxt} ${base}${pred}`;
   }
   if (p.structure === 'antifluorite') {
-    return `در شبکه بلوری ${p.formula}، یون‌های ${a} آرایش مکعبی با وجوه مرکزی دارند و هر یون ${a} با ۸ یون ${c} و هر یون ${c} با ۴ یون ${a} احاطه شده است (${p.type}). ${base}`;
+    return `در شبکه بلوری ${p.formula}، یون‌های ${a} آرایش مکعبی با وجوه مرکزی دارند و یون‌های ${c} همهٔ حفره‌های چهاروجهی را پر می‌کنند (${p.type}). ${countTxt} ${base}${pred}`;
   }
-  return `در شبکه بلوری ${p.formula}، یون‌های ${c} و ${a} به‌صورت متناوب در سه جهت فضا کنار هم قرار می‌گیرند. هر یون ${c} با ۶ یون ${a} و هر یون ${a} با ۶ یون ${c} احاطه شده است، بنابراین عدد کوئوردیناسیون ۶:۶ است. ${base}`;
+  if (p.structure === 'corundum') {
+    return `در شبکه بلوری ${p.formula}، یون‌های ${a} آرایش هگزاگونال فشرده دارند و یون‌های ${c} در دو سوم حفره‌های هشت‌وجهی قرار می‌گیرند (${p.type}). ${countTxt} ${base}${pred}`;
+  }
+  if (p.structure === 'rutile') {
+    return `در شبکه بلوری ${p.formula}، کاتیون‌ها در مرکز هشت‌وجهی‌ها و آنیون‌ها با آرایش مثلثی احاطه شده‌اند (${p.type}). ${countTxt} ${base}${pred}`;
+  }
+  return `در شبکه بلوری ${p.formula}، یون‌های ${c} و ${a} به‌صورت متناوب در سه جهت فضا کنار هم قرار می‌گیرند (${p.type}). ${countTxt} ${base}${pred}`;
 }
 
 function ionEndSummary(sym, charge) {
   const info = ionEndInfo(sym, charge);
   const ionTxt = ionLabel(sym, charge);
-  const name = ionNameFa({ sym, fa: info.el.fa, ions: [charge] }, charge);
+  const name = ionNameFa(info.el, charge);
   const n = Math.abs(charge);
   const dirTxt = charge > 0 ? `${toFa(n)} الکترون از دست داد` : `${toFa(n)} الکترون گرفت`;
   const radiusTxt = charge > 0 ? 'شعاع آن کوچک‌تر شد' : 'شعاع آن بزرگ‌تر شد';
@@ -1030,19 +1564,82 @@ function ionFormationSummaryHtml(p) {
     <p><strong>آنیون:</strong> ${escHtml(ionEndSummary(p.anion.sym, p.anion.charge))}</p>`;
 }
 
+// Selected monatomic ion charge of the chosen element (separate from oxidation states).
+const ionChargeState = { sym: null, charge: null };
+function fillIonChargeSelect() {
+  const sel = $('ionChargeSelect');
+  if (!sel) return;
+  const el = ELEMENT_BY_SYM.get(latticeState.elemSym);
+  const charges = (el?.ions || []).slice();
+  if (!charges.length) {
+    sel.innerHTML = '<option value="">—</option>';
+    sel.disabled = true;
+    ionChargeState.sym = latticeState.elemSym;
+    ionChargeState.charge = null;
+    return;
+  }
+  sel.disabled = false;
+  const p = IONIC_COMPOUNDS[latticeState.compoundIdx];
+  let preferred = null;
+  if (p) {
+    if (p.cation.sym === latticeState.elemSym) preferred = p.cation.charge;
+    else if (p.anion.sym === latticeState.elemSym) preferred = p.anion.charge;
+  }
+  if (ionChargeState.sym === latticeState.elemSym && charges.includes(ionChargeState.charge)) preferred = ionChargeState.charge;
+  if (!charges.includes(preferred)) preferred = charges[0];
+  ionChargeState.sym = latticeState.elemSym;
+  ionChargeState.charge = preferred;
+  sel.innerHTML = charges.map((c) => `<option value="${c}">${ionLabel(el.sym, c)} — ${c > 0 ? 'کاتیون' : 'آنیون'} (بار ${c > 0 ? '+' : '−'}${toFa(Math.abs(c))})</option>`).join('');
+  sel.value = String(preferred);
+}
+function updateIonChargeInfo() {
+  const box = $('ionChargeInfo');
+  if (!box) return;
+  const el = ELEMENT_BY_SYM.get(latticeState.elemSym);
+  const charge = ionChargeState.charge;
+  if (!el || !charge) {
+    box.innerHTML = '<p class="muted-text">برای این عنصر بار یون تک‌اتمی متداولی در این بخش ثبت نشده است.</p>';
+    return;
+  }
+  const electrons = el.z - charge;
+  const cfgList = charge > 0 ? ionConfigList(el, charge) : fillConfig(electrons);
+  const r = ionRadiusFor(el.sym, charge);
+  const ox = OX_STATES[el.sym] || [];
+  const oxFa = ox.length ? ox.map((v) => (v > 0 ? '+' : v < 0 ? '−' : '') + toFa(Math.abs(v))).join('، ') : '—';
+  const ionListFa = el.ions.length ? el.ions.map((c) => `<span dir="ltr">${ionLabel(el.sym, c)}</span>`).join('، ') : '—';
+  box.innerHTML = `<p><strong dir="ltr">${ionLabel(el.sym, charge)}</strong> — ${escHtml(ionNameFa(el, charge))} • شعاع یونی: <strong>${r !== null ? toFa(r) + ' pm' : 'ثبت‌نشده'}</strong> • الکترون‌ها: <strong>${toFa(electrons)}</strong> • آرایش: <strong dir="ltr">${nobleCoreText(electrons, cfgList)}</strong></p>
+    <p style="margin-top:0.3rem">بارهای یون تک‌اتمی متداول این عنصر: ${ionListFa}</p>
+    <p style="margin-top:0.3rem">عددهای اکسایش متداول (متفاوت از بار یون تک‌اتمی): ${oxFa}</p>
+    <p class="rule-note" style="margin-top:0.3rem">نکته: بار یون تک‌اتمی همان تعداد الکترون جابه‌جاشده در تشکیل یون است؛ عدد اکسایش یک مفهوم شمارش بار در ترکیب است و همیشه با بار یون تک‌اتمی برابر نیست (مثلاً عدد اکسایش +۶ کروم در کرومات دیده می‌شود، نه یون Cr⁶⁺).</p>`;
+}
+
 function updateIonInfo() {
   const p = IONIC_COMPOUNDS[latticeState.compoundIdx];
-  if (!p) return;
+  if (!p) {
+    if ($('latFormulaText')) $('latFormulaText').textContent = '—';
+    if ($('latCationSummary')) $('latCationSummary').textContent = '—';
+    if ($('latAnionSummary')) $('latAnionSummary').textContent = '—';
+    if ($('latCoordText')) $('latCoordText').textContent = '—';
+    if ($('latTypeText')) $('latTypeText').textContent = '—';
+    if ($('latticeExplanationText')) $('latticeExplanationText').textContent = ionMissingNote(latticeState.elemSym);
+    if ($('ionPairComparisonBox')) $('ionPairComparisonBox').innerHTML = '';
+    if ($('ionFormationSummary')) $('ionFormationSummary').innerHTML = '';
+    fillIonChargeSelect();
+    updateIonChargeInfo();
+    return;
+  }
   const c = ionLabel(p.cation.sym, p.cation.charge);
   const a = ionLabel(p.anion.sym, p.anion.charge);
-  const cName = ionNameFa({ sym: p.cation.sym, fa: p.cation.fa, ions: [p.cation.charge] }, p.cation.charge);
-  const aName = ionNameFa({ sym: p.anion.sym, fa: p.anion.fa, ions: [p.anion.charge] }, p.anion.charge);
+  const cName = ionNameFa(ELEMENT_BY_SYM.get(p.cation.sym), p.cation.charge);
+  const aName = ionNameFa(ELEMENT_BY_SYM.get(p.anion.sym), p.anion.charge);
   $('latFormulaText').textContent = p.formula;
   $('latCationSummary').textContent = `${c} — ${cName} (بار ${p.cation.charge > 0 ? '+' : '−'}${toFa(Math.abs(p.cation.charge))})`;
   $('latAnionSummary').textContent = `${a} — ${aName} (بار ${p.anion.charge > 0 ? '+' : '−'}${toFa(Math.abs(p.anion.charge))})`;
-  $('latCoordText').textContent = p.coord.split(':').map(toFa).join(':');
-  $('latTypeText').textContent = p.type;
+  $('latCoordText').textContent = `${p.coord.split(':').map(toFa).join(':')} (کاتیون : آنیون — از شمارش همسایه‌های نزدیک)`;
+  $('latTypeText').textContent = `${p.type}${p.predicted ? ' — ساختار پیش‌بینی‌شده (تأییدنشده)' : ''}`;
   $('latticeExplanationText').textContent = latticeExplanation(p);
+  fillIonChargeSelect();
+  updateIonChargeInfo();
   $('ionPairComparisonBox').innerHTML = `
     <div class="info-item"><span>شعاع اتم ${p.cation.fa} → یون ${c}:</span><strong>${toFa(p.cation.atomR)} → ${toFa(p.cation.ionR)} pm</strong></div>
     <div class="info-item"><span>شعاع اتم ${p.anion.fa} → یون ${a}:</span><strong>${toFa(p.anion.atomR)} → ${toFa(p.anion.ionR)} pm</strong></div>`;
@@ -1192,9 +1789,12 @@ function renderIonCompare() {
   const host = $('ionCompareStage');
   if (!host) return;
   const p = IONIC_COMPOUNDS[latticeState.compoundIdx];
-  if (!p) return;
-  const catName = ionNameFa({ sym: p.cation.sym, fa: p.cation.fa, ions: [p.cation.charge] }, p.cation.charge).replace(/^یون /, '');
-  const anName = ionNameFa({ sym: p.anion.sym, fa: p.anion.fa, ions: [p.anion.charge] }, p.anion.charge).replace(/^یون /, '');
+  if (!p) {
+    host.innerHTML = `<div class="detail-placeholder">${escHtml(ionMissingNote(latticeState.elemSym))}</div>`;
+    return;
+  }
+  const catName = ionNameFa(ELEMENT_BY_SYM.get(p.cation.sym), p.cation.charge).replace(/^یون /, '');
+  const anName = ionNameFa(ELEMENT_BY_SYM.get(p.anion.sym), p.anion.charge).replace(/^یون /, '');
   const title = `تشکیل یون ${catName} (${ionLabel(p.cation.sym, p.cation.charge)}) و ${anName} (${ionLabel(p.anion.sym, p.anion.charge)}) از طریق انتقال الکترون`;
   host.innerHTML = `<svg class="ion-svg" viewBox="0 0 900 540" role="img" aria-label="نمودار تشکیل یون و تغییر شعاع">
     <text x="450" y="26" text-anchor="middle" font-size="17" font-weight="800" fill="#fca5a5">${escHtml(title)}</text>
@@ -1204,67 +1804,103 @@ function renderIonCompare() {
 }
 
 // ------------------------- 3D crystal lattice -------------------------
+const LATTICE_CATION_COLOR = 0x24b8cc;
+const LATTICE_ANION_COLOR = 0xc2532f;
+
 function buildLatticeScene() {
   const container = $('lattice-scene-container');
   const p = IONIC_COMPOUNDS[latticeState.compoundIdx];
   if (!container || !p) return;
-  const rig = createThreeScene(container, { camPos: [6.5, 5.2, 11], fov: 45 });
+  const rig = createThreeScene(container, { camPos: [7.5, 5.5, 11.5], fov: 45 });
   if (!rig) return;
-  const cLabel = ionLabel(p.cation.sym, p.cation.charge);
-  const aLabel = ionLabel(p.anion.sym, p.anion.charge);
-  const scalePm = 110;
-  const rC = p.cation.ionR / scalePm, rA = p.anion.ionR / scalePm;
+
+  const rC = p.cation.ionR / 110, rA = p.anion.ionR / 110;
   const step = rC + rA;
   const lattice = new THREE.Group();
   rig.scene.add(lattice);
-  const addIon = (x, y, z, isCation) => {
-    const ion = isCation ? p.cation : p.anion;
-    const radius = (isCation ? rC : rA) * 0.96;
-    const m = makeSphere(radius, ion.color, { roughness: 0.28, metalness: 0.2, emissive: ion.color, emissiveIntensity: 0.14 });
+
+  // unit-cell sites of this structure, scaled so the nearest contact = rC + rA
+  const model = latticeModel(p.structure);
+  const atoms = model.sites.map(([x, y, z, isCat]) => [x * step, y * step, z * step, isCat]);
+  const cellEdge = (sx, sy, sz, yOff = 0) => {
+    const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(sx, sy, sz));
+    const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9fd2e8, transparent: true, opacity: 0.34 }));
+    lines.position.y = yOff;
+    lattice.add(lines);
+  };
+  const prismEdge = (corners2d, h) => {
+    const pts = [];
+    for (let i = 0; i < corners2d.length; i++) {
+      const [x0, z0] = corners2d[i], [x1, z1] = corners2d[(i + 1) % corners2d.length];
+      pts.push(x0, -h / 2, z0, x1, -h / 2, z1);
+      pts.push(x0, h / 2, z0, x1, h / 2, z1);
+      pts.push(x0, -h / 2, z0, x0, h / 2, z0);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    lattice.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9fd2e8, transparent: true, opacity: 0.34 })));
+  };
+  if (model.frame.kind === 'prism') {
+    prismEdge(model.frame.corners.map(([x, z]) => [x * step, z * step]), model.frame.h * step);
+  } else {
+    cellEdge(model.frame.a * step, model.frame.b * step, model.frame.c * step);
+  }
+
+  const cLabel = ionLabel(p.cation.sym, p.cation.charge);
+  const aLabel = ionLabel(p.anion.sym, p.anion.charge);
+  // do not let two spheres of the same ion overlap (close packed O2- in rutile and corundum)
+  let minSameC = Infinity, minSameA = Infinity;
+  for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
+    if (atoms[i][3] !== atoms[j][3]) continue;
+    const dd = Math.hypot(atoms[i][0] - atoms[j][0], atoms[i][1] - atoms[j][1], atoms[i][2] - atoms[j][2]);
+    if (atoms[i][3]) minSameC = Math.min(minSameC, dd); else minSameA = Math.min(minSameA, dd);
+  }
+  const dispC = Math.min(rC * 0.97, minSameC * 0.48), dispA = Math.min(rA * 0.97, minSameA * 0.48);
+  for (const [x, y, z, isCat] of atoms) {
+    const radius = isCat ? dispC : dispA;
+    const m = makeSphere(radius, isCat ? LATTICE_CATION_COLOR : LATTICE_ANION_COLOR, {
+      roughness: 0.3, metalness: 0.12,
+      emissive: isCat ? LATTICE_CATION_COLOR : LATTICE_ANION_COLOR, emissiveIntensity: 0.16,
+    });
     m.position.set(x, y, z);
     lattice.add(m);
-  };
-  const FCC = [[0, 0, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.5, 0.5, 0]];
-  if (p.structure === 'cscl') {
-    const a = (2 * step) / Math.sqrt(3), h = a / 2;
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) addIon(sx * h, sy * h, sz * h, true);
-    addIon(0, 0, 0, false);
-  } else if (p.structure === 'zincblende') {
-    const a = (4 * step) / Math.sqrt(3);
-    for (const [x, y, z] of FCC) addIon((x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, true);
-    for (const [x, y, z] of FCC) addIon((x - 0.25) * a, (y - 0.25) * a, (z - 0.25) * a, false);
-  } else if (p.structure === 'fluorite' || p.structure === 'antifluorite') {
-    const a = (4 * step) / Math.sqrt(3);
-    const swap = p.structure === 'antifluorite';
-    for (const [x, y, z] of FCC) addIon((x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, !swap);
-    for (const x of [0.25, 0.75]) for (const y of [0.25, 0.75]) for (const z of [0.25, 0.75]) {
-      addIon((x - 0.5) * a, (y - 0.5) * a, (z - 0.5) * a, swap);
-    }
-  } else {
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
-      addIon(i * step, j * step, k * step, (i + j + k) % 2 === 0);
-    }
   }
-  const sphere = new THREE.Box3().setFromObject(lattice).getBoundingSphere(new THREE.Sphere());
+
+  const bbox = new THREE.Box3().setFromObject(lattice);
+  const size = bbox.getSize(new THREE.Vector3());
+  const center = bbox.getCenter(new THREE.Vector3());
+  const hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
+  const unit = Math.max(hx, hy, hz);
+  const titleH = Math.min(0.85, Math.max(0.34, unit * 0.15));
+  const legendH = titleH * 0.8;
+
+  // title at the top, like the textbook picture: "ZnS (CN 4 : 4)"
+  const title = makeLabelSprite(`${p.formula} (CN ${p.coord.replace(':', ' : ')})${p.predicted ? ' • predicted' : ''}`, { height: titleH, fontSize: 46, color: '#e2f6ff', bg: 'rgba(5,14,27,0)', border: null });
+  title.position.set(center.x, center.y + hy + titleH * 1.1, center.z);
+  rig.scene.add(title);
+  // small legend at the bottom
+  const catLab = makeLabelSprite(`${cLabel} — کاتیون`, { height: legendH, fontSize: 40, color: '#a5f3fc' });
+  const anLab = makeLabelSprite(`${aLabel} — آنیون`, { height: legendH, fontSize: 40, color: '#fdba74' });
+  const legendY = center.y - hy - hz * 0.35 - legendH * 1.6;
+  catLab.position.set(center.x - Math.max(hx, 0.6) * 0.75, legendY, center.z);
+  anLab.position.set(center.x + Math.max(hx, 0.6) * 0.75, legendY, center.z);
+  rig.scene.add(catLab, anLab);
+
   const cw = container.clientWidth || 600, ch = container.clientHeight || 400;
   const aspect = Math.max(0.5, cw / ch);
   const tanHalf = Math.tan((45 / 2) * Math.PI / 180);
-  const dist = Math.max(6, (sphere.radius + 1.6) / (tanHalf * Math.min(1, aspect)));
-  const camPos = [dist * 0.36, dist * 0.3 + sphere.center.y, dist * 0.88];
+  const elev = Math.atan2(0.3, 0.88);
+  const vertHalf = hy * Math.cos(elev) + Math.max(hx, hz) * Math.sin(elev) + Math.max(titleH * 1.8, legendH * 2.4);
+  const horizHalf = Math.hypot(hx, hz);
+  const dist = Math.max(4.5, vertHalf / tanHalf, horizHalf / (tanHalf * aspect)) * 1.04;
+  const camPos = [dist * 0.36, dist * 0.3 + center.y, dist * 0.88];
   rig.homePos.set(camPos[0], camPos[1], camPos[2]);
-  rig.homeTarget.set(sphere.center.x, sphere.center.y, sphere.center.z);
+  rig.homeTarget.set(center.x, center.y, center.z);
   rig.camera.position.copy(rig.homePos);
   rig.controls.target.copy(rig.homeTarget);
   rig.controls.update();
   rig.camera.far = Math.max(300, dist * 6);
   rig.camera.updateProjectionMatrix();
-
-  // one label for each ion type
-  const catLab = makeLabelSprite(`${cLabel} — کاتیون`, { height: 0.3, fontSize: 42, color: '#bfdbfe' });
-  const anLab = makeLabelSprite(`${aLabel} — آنیون`, { height: 0.3, fontSize: 42, color: '#bbf7d0' });
-  catLab.position.set(-sphere.radius * 0.62, sphere.radius + 0.5, 0);
-  anLab.position.set(sphere.radius * 0.62, sphere.radius + 0.5, 0);
-  lattice.add(catLab, anLab);
 
   rig.update = (t) => { lattice.rotation.y = t * 0.28 + 0.4; };
   latticeState.rig = rig;
@@ -1278,7 +1914,12 @@ function setLatticeStage(stage, { rebuild = false } = {}) {
   if (compareHost) compareHost.style.display = isIon ? '' : 'none';
   if (latCont) latCont.style.display = isIon ? 'none' : '';
   if (isIon) {
+    // the lattice is hidden on this stage: free its WebGL resources until it is shown again
+    if (latticeState.rig) { destroyRig(latticeState.rig); latticeState.rig = null; }
     renderIonCompare();
+  } else if (!IONIC_COMPOUNDS[latticeState.compoundIdx]) {
+    if (latticeState.rig) { destroyRig(latticeState.rig); latticeState.rig = null; }
+    if (latCont) latCont.innerHTML = `<div class="detail-placeholder" style="padding:1rem">${escHtml(ionMissingNote(latticeState.elemSym))}</div>`;
   } else {
     if (rebuild || !latticeState.rig) {
       buildLatticeScene();
@@ -1293,8 +1934,14 @@ function setLatticeStage(stage, { rebuild = false } = {}) {
 function fillIonCompoundSelect() {
   const list = compoundsForElement(latticeState.elemSym);
   const sel = $('latticePairSelect');
+  if (!list.length) {
+    sel.innerHTML = '<option value="">—</option>';
+    latticeState.compoundIdx = -1;
+    sel.value = '';
+    return;
+  }
   sel.innerHTML = list.map(({ p, i }) => `<option value="${i}">${p.formula} — ${ION_STRUCT_INFO[p.structure].short}</option>`).join('');
-  if (!list.some(({ i }) => i === latticeState.compoundIdx)) latticeState.compoundIdx = list.length ? list[0].i : 0;
+  if (!list.some(({ i }) => i === latticeState.compoundIdx)) latticeState.compoundIdx = list[0].i;
   sel.value = String(latticeState.compoundIdx);
 }
 
@@ -1302,11 +1949,10 @@ function initIonLatticeModule() {
   if (initIonLatticeModule.done) return;
   initIonLatticeModule.done = true;
   const elSel = $('ionElementSelect');
-  elSel.innerHTML = ION_ELEMENT_SYMS.map((sym) => {
-    const e = ELEMENT_BY_SYM.get(sym);
-    return `<option value="${sym}">${sym} — ${e.fa} (${toFa(e.z)})</option>`;
+  elSel.innerHTML = ELEMENTS.map((e) => {
+    return `<option value="${e.sym}">${e.sym} — ${e.fa} (${toFa(e.z)})</option>`;
   }).join('');
-  if (!ION_ELEMENT_SYMS.includes(latticeState.elemSym)) latticeState.elemSym = ION_ELEMENT_SYMS[0];
+  if (!ELEMENTS.some((e) => e.sym === latticeState.elemSym)) latticeState.elemSym = 'Na';
   elSel.value = latticeState.elemSym;
   fillIonCompoundSelect();
 
@@ -1317,6 +1963,7 @@ function initIonLatticeModule() {
     setLatticeStage(latticeState.stage, { rebuild: true });
   });
   $('latticePairSelect').addEventListener('change', (e) => {
+    if (e.target.value === '' || isNaN(+e.target.value)) return;
     latticeState.compoundIdx = +e.target.value;
     setLatticeStage(latticeState.stage, { rebuild: true });
   });
@@ -1324,6 +1971,12 @@ function initIonLatticeModule() {
   $('showIonStageBtn').addEventListener('click', () => setLatticeStage('ion'));
   $('transitionToLatticeStageBtn').addEventListener('click', () => setLatticeStage('lattice'));
   $('resetLatticeCameraBtn').addEventListener('click', () => latticeState.rig?.resetCamera());
+  $('ionChargeSelect')?.addEventListener('change', (e) => {
+    const v = +e.target.value;
+    if (!isFinite(v) || v === 0) return;
+    ionChargeState.charge = v;
+    updateIonChargeInfo();
+  });
   setLatticeStage('ion');
 }
 // =====================================================================
@@ -1747,18 +2400,18 @@ function initLewisModule() {
 //  MODULE 3 — ORGANIC CHEMISTRY
 // =====================================================================
 const ORG_FAMILIES = {
-  alkane: { min: 1, func: 'آلکان (هیدروکربن اشباع)', angle: '109.5°' },
-  alkene: { min: 2, func: 'آلکن (پیوند دوگانه C=C)', angle: '120°' },
-  alkyne: { min: 2, func: 'آلکین (پیوند سه‌گانه C≡C)', angle: '180°' },
-  cycloalkane: { min: 3, func: 'سیکلوآلکان (حلقه اشباع)', angle: '' },
-  alcohol: { min: 1, func: 'الکل (–OH)', angle: '109.5° (اطراف C) و 104.5° (C–O–H)' },
-  ether: { min: 2, func: 'اتر (–O–)', angle: '≈ 104.5° (C–O–C)' },
-  aldehyde: { min: 1, func: 'آلدهید (–CHO)', angle: '120° (اطراف کربونیل)' },
-  ketone: { min: 3, func: 'کتون (>C=O)', angle: '120° (اطراف کربونیل)' },
-  carboxylic: { min: 1, func: 'کربوکسیلیک اسید (–COOH)', angle: '120° (اطراف کربونیل)' },
-  ester: { min: 2, func: 'استر (–COOR)', angle: '120° (اطراف کربونیل)' },
-  amine: { min: 1, func: 'آمین (–NH₂)', angle: '107° (اطراف N)' },
-  amide: { min: 1, func: 'آمید (–CONH₂)', angle: '120° (اطراف کربونیل)' },
+  alkane: { min: 1, func: 'آلکان (هیدروکربن اشباع)', general: 'CₙH₂ₙ₊₂', pattern: 'آلکان (متان، اتان، پروپان، ...)', angle: '109.5°' },
+  alkene: { min: 2, func: 'آلکن (پیوند دوگانه C=C)', general: 'CₙH₂ₙ', pattern: 'آلکن (اتن، پروپن، بوتن، ...)', angle: '120°' },
+  alkyne: { min: 2, func: 'آلکین (پیوند سه‌گانه C≡C)', general: 'CₙH₂ₙ₋₂', pattern: 'آلکین (اتین، پروپین، بوتین، ...)', angle: '180°' },
+  cycloalkane: { min: 3, func: 'سیکلوآلکان (حلقه اشباع)', general: 'CₙH₂ₙ', pattern: 'سیکلوآلکان (سیکلوپروپان، سیکلوبوتان، ...)', angle: '' },
+  alcohol: { min: 1, func: 'الکل (–OH)', general: 'CₙH₂ₙ₊₂O', pattern: 'آلکانول (متانول، اتانول، پروپانول، ...)', angle: '109.5° (اطراف C) و 104.5° (C–O–H)' },
+  ether: { min: 2, func: 'اتر (–O–)', general: 'CₙH₂ₙ₊₂O', pattern: 'آلکیل اتر / آلکوکسی‌آلکان (دی‌متیل اتر، متوکسی‌اتان، ...)', angle: '≈ 104.5° (C–O–C)' },
+  aldehyde: { min: 1, func: 'آلدهید (–CHO)', general: 'CₙH₂ₙO', pattern: 'آلکانال (متانال، اتانال، پروپانال، ...)', angle: '120° (اطراف کربونیل)' },
+  ketone: { min: 3, func: 'کتون (>C=O)', general: 'CₙH₂ₙO', pattern: 'آلکانون (پروپانون، بوتان-۲-ون، ...)', angle: '120° (اطراف کربونیل)' },
+  carboxylic: { min: 1, func: 'کربوکسیلیک اسید (–COOH)', general: 'CₙH₂ₙO₂', pattern: 'آلکانوئیک اسید (متانوئیک اسید، اتانوئیک اسید، ...)', angle: '120° (اطراف کربونیل)' },
+  ester: { min: 2, func: 'استر (–COOR)', general: 'CₙH₂ₙO₂', pattern: 'آلکیل آلکانوات (متیل متانوئات، متیل اتانوئات، ...)', angle: '120° (اطراف کربونیل)' },
+  amine: { min: 1, func: 'آمین (–NH₂)', general: 'CₙH₂ₙ₊₃N', pattern: 'آلکان‌آمین (متان‌آمین، اتان‌آمین، ...)', angle: '107° (اطراف N)' },
+  amide: { min: 1, func: 'آمید (–CONH₂)', general: 'CₙH₂ₙ₊₁NO', pattern: 'آلکان‌آمید (متان‌آمید، اتان‌آمید، ...)', angle: '120° (اطراف کربونیل)' },
 };
 const ORG_FA_PREFIX = ['', 'مت', 'ات', 'پروپ', 'بوت', 'پنت', 'هگز', 'هپت', 'اکت', 'نون', 'دک'];
 const ORG_EN_PREFIX = ['', 'meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec'];
@@ -2235,16 +2888,209 @@ function heavyHydrogenCount(g, atomIdx) {
   return c;
 }
 
+// ---------------------- expanded structural formula (every H drawn above/below the chain) ----------------------
+function buildExpandedGraph(family, n) {
+  const nodes = [], bonds = [];
+  const addNode = (el, x, y) => { nodes.push({ el, x, y }); return nodes.length - 1; };
+  const addBond = (a, b, order = 1) => bonds.push({ a, b, order });
+  const V = 0.95;
+  const addH = (c, dx, dy) => { const h = addNode('H', nodes[c].x + dx, nodes[c].y + dy); addBond(c, h, 1); };
+  const chain = (count, x0 = 0) => {
+    const ids = [];
+    for (let i = 0; i < count; i++) ids.push(addNode('C', x0 + i, 0));
+    for (let i = 0; i + 1 < count; i++) addBond(ids[i], ids[i + 1], 1);
+    return ids;
+  };
+  // H atoms of a saturated carbon: up and down, plus left/right end H when asked
+  const sat = (c, left, right) => {
+    if (left) addH(c, -1, 0);
+    if (right) addH(c, 1, 0);
+    addH(c, 0, V); addH(c, 0, -V);
+  };
+  const upDown = (c) => { addH(c, 0, V); addH(c, 0, -V); };
+
+  switch (family) {
+    case 'alkane': {
+      const c = chain(n);
+      if (n === 1) { addH(c[0], -1, 0); addH(c[0], 1, 0); upDown(c[0]); }
+      else { sat(c[0], true, false); for (let i = 1; i < n - 1; i++) upDown(c[i]); sat(c[n - 1], false, true); }
+      break;
+    }
+    case 'alkene': {
+      const c = chain(n);
+      bonds[0].order = 2;
+      if (n === 2) {
+        addH(c[0], -1, 0); addH(c[0], 0, -V);
+        addH(c[1], 1, 0); addH(c[1], 0, V);
+      } else {
+        addH(c[0], -1, 0); addH(c[0], 0, -V);
+        addH(c[1], 0, V);
+        for (let i = 2; i < n - 1; i++) upDown(c[i]);
+        sat(c[n - 1], false, true);
+      }
+      break;
+    }
+    case 'alkyne': {
+      const c = chain(n);
+      bonds[0].order = 3;
+      addH(c[0], -1, 0);
+      if (n === 2) addH(c[1], 1, 0);
+      else {
+        for (let i = 2; i < n - 1; i++) upDown(c[i]);
+        sat(c[n - 1], false, true);
+      }
+      break;
+    }
+    case 'cycloalkane': {
+      const R = 1 / (2 * Math.sin(Math.PI / n));
+      const ring = [];
+      for (let i = 0; i < n; i++) {
+        const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
+        ring.push(addNode('C', R * Math.cos(a), R * Math.sin(a)));
+      }
+      for (let i = 0; i < n; i++) addBond(ring[i], ring[(i + 1) % n], 1);
+      const delta = 0.42;
+      for (let i = 0; i < n; i++) {
+        const a = Math.PI / 2 + (i * 2 * Math.PI) / n;
+        const cx = R * Math.cos(a), cy = R * Math.sin(a);
+        for (const da of [-delta, delta]) {
+          const h = addNode('H', cx + 0.85 * Math.cos(a + da), cy + 0.85 * Math.sin(a + da));
+          addBond(ring[i], h, 1);
+        }
+      }
+      break;
+    }
+    case 'alcohol': {
+      const c = chain(n);
+      const o = addNode('O', n, 0); addBond(c[n - 1], o, 1);
+      const h = addNode('H', n + 1, 0); addBond(o, h, 1);
+      sat(c[0], true, false);
+      for (let i = 1; i < n; i++) upDown(c[i]);
+      break;
+    }
+    case 'ether': {
+      const p = n % 2 === 0 ? n / 2 : 1; // O sits after carbon p-1
+      const xs = [];
+      for (let i = 0; i < n; i++) xs.push(i < p ? i : i + 1);
+      const c = xs.map((x) => addNode('C', x, 0));
+      for (let i = 0; i + 1 < n; i++) if (i !== p - 1) addBond(c[i], c[i + 1], 1);
+      const o = addNode('O', p, 0);
+      addBond(c[p - 1], o, 1); addBond(o, c[p], 1);
+      sat(c[0], true, false);
+      for (let i = 1; i < n - 1; i++) upDown(c[i]);
+      sat(c[n - 1], false, true);
+      break;
+    }
+    case 'aldehyde': {
+      const c = chain(n);
+      const o = addNode('O', n - 1, V); addBond(c[n - 1], o, 2);
+      if (n === 1) { addH(c[0], -1, 0); addH(c[0], 1, 0); }
+      else {
+        sat(c[0], true, false);
+        for (let i = 1; i < n - 1; i++) upDown(c[i]);
+        addH(c[n - 1], 1, 0);
+      }
+      break;
+    }
+    case 'ketone': {
+      const c = chain(n);
+      const o = addNode('O', 1, V); addBond(c[1], o, 2);
+      sat(c[0], true, false);
+      for (let i = 2; i < n - 1; i++) upDown(c[i]);
+      sat(c[n - 1], false, true);
+      break;
+    }
+    case 'carboxylic': {
+      const c = chain(n);
+      const o1 = addNode('O', n - 1, V); addBond(c[n - 1], o1, 2);
+      const o2 = addNode('O', n, 0); addBond(c[n - 1], o2, 1);
+      const h = addNode('H', n + 1, 0); addBond(o2, h, 1);
+      if (n === 1) addH(c[0], -1, 0);
+      else {
+        sat(c[0], true, false);
+        for (let i = 1; i < n - 1; i++) upDown(c[i]);
+      }
+      break;
+    }
+    case 'ester': {
+      const m = n - 1; // acyl carbons C0..C(m-1), then O, then the methyl carbon
+      const c = chain(m);
+      const o1 = addNode('O', m - 1, V); addBond(c[m - 1], o1, 2);
+      const o2 = addNode('O', m, 0); addBond(c[m - 1], o2, 1);
+      const cm = addNode('C', m + 1, 0); addBond(o2, cm, 1);
+      addH(cm, 1, 0); addH(cm, 0, V); addH(cm, 0, -V);
+      if (m === 1) addH(c[0], -1, 0);
+      else {
+        sat(c[0], true, false);
+        for (let i = 1; i < m - 1; i++) upDown(c[i]);
+      }
+      break;
+    }
+    case 'amine': {
+      const c = chain(n);
+      const nn = addNode('N', n, 0); addBond(c[n - 1], nn, 1);
+      addH(nn, 0, V); addH(nn, 0, -V);
+      sat(c[0], true, false);
+      for (let i = 1; i < n; i++) upDown(c[i]);
+      break;
+    }
+    case 'amide': {
+      const c = chain(n);
+      const o = addNode('O', n - 1, V); addBond(c[n - 1], o, 2);
+      const nn = addNode('N', n, 0); addBond(c[n - 1], nn, 1);
+      addH(nn, 0, V); addH(nn, 0, -V);
+      if (n === 1) addH(c[0], -1, 0);
+      else {
+        sat(c[0], true, false);
+        for (let i = 1; i < n - 1; i++) upDown(c[i]);
+      }
+      break;
+    }
+  }
+  return { nodes, bonds };
+}
+
 function drawOrganicExpanded(family, n) {
   const box = $('orgExpandedLinearBox');
   if (!box) return;
-  let text = organicExpanded(family, n);
-  let note = '';
-  const m = text.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
-  if (m) { text = m[1].trim(); note = m[2].trim(); }
-  const html = escHtml(text).replace(/(\d+)/g, '<sub>$1</sub>');
-  const fsPx = Math.max(13, Math.min(26, Math.round(620 / Math.max(12, text.length))));
-  box.innerHTML = `<div class="org-expanded-line" dir="ltr" style="font-size:${fsPx}px">${html}</div>${note ? `<div class="org-structure-note">${escHtml(note)}</div>` : ''}`;
+  const g = buildExpandedGraph(family, n);
+  const trimR = (el) => (el === 'H' ? 0.19 : 0.25);
+  const FS = 0.46;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const nd of g.nodes) {
+    minX = Math.min(minX, nd.x); maxX = Math.max(maxX, nd.x);
+    minY = Math.min(minY, nd.y); maxY = Math.max(maxY, nd.y);
+  }
+  const padX = 0.5, padY = 0.5;
+  const vbX = minX - padX, vbW = maxX - minX + 2 * padX;
+  const vbH = maxY - minY + 2 * padY;
+  const vbY = -(maxY + padY);
+  const pxPer = family === 'cycloalkane' ? 48 : 62;
+  let svg = `<svg class="expanded-structure-svg" viewBox="${vbX.toFixed(2)} ${vbY.toFixed(2)} ${vbW.toFixed(2)} ${vbH.toFixed(2)}" width="100%" style="max-width:${Math.round(vbW * pxPer)}px;max-height:${Math.round(vbH * pxPer)}px;display:block" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="فرمول ساختاری گسترده">`;
+  for (const b of g.bonds) {
+    const A = g.nodes[b.a], B = g.nodes[b.b];
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const nx = -uy, ny = ux;
+    const offs = b.order === 1 ? [0] : b.order === 2 ? [-0.075, 0.075] : [-0.13, 0, 0.13];
+    const w = b.order === 1 ? 0.055 : 0.045;
+    for (const off of offs) {
+      const x1 = A.x + ux * (trimR(A.el) + 0.03) + nx * off;
+      const y1 = A.y + uy * (trimR(A.el) + 0.03) + ny * off;
+      const x2 = B.x - ux * (trimR(B.el) + 0.03) + nx * off;
+      const y2 = B.y - uy * (trimR(B.el) + 0.03) + ny * off;
+      svg += `<line x1="${x1.toFixed(2)}" y1="${(-y1).toFixed(2)}" x2="${x2.toFixed(2)}" y2="${(-y2).toFixed(2)}" stroke="#9fc5e8" stroke-width="${w}" stroke-linecap="round"/>`;
+    }
+  }
+  for (const nd of g.nodes) {
+    const col = ATOM_HEX[nd.el] || '#e2e8f0';
+    const fs = nd.el === 'H' ? FS * 0.9 : FS;
+    svg += `<text x="${nd.x.toFixed(2)}" y="${(-nd.y + fs * 0.35).toFixed(2)}" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="${fs.toFixed(2)}" font-weight="800" fill="${col}">${nd.el}</text>`;
+  }
+  svg += '</svg>';
+  const note = family === 'cycloalkane' ? `حلقه ${toFa(n)}ضلعی` : '';
+  box.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:0.3rem;max-width:100%">${svg}${note ? `<div class="org-structure-note">${escHtml(note)}</div>` : ''}</div>`;
 }
 
 function drawOrganicLineAngle(g, heavyCount) {
@@ -2282,7 +3128,7 @@ function drawOrganicLineAngle(g, heavyCount) {
     const dx = B.sx - A.sx, dy = B.sy - A.sy;
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
-    const trimA = labels[b.a] ? 15 : 0, trimB = labels[b.b] ? 15 : 0;
+    const trimA = labels[b.a] ? 17 : 0, trimB = labels[b.b] ? 17 : 0;
     const sx = A.sx + ux * trimA, sy = A.sy + uy * trimA;
     const ex = B.sx - ux * trimB, ey = B.sy - uy * trimB;
     const nx = -uy, ny = ux;
@@ -2295,7 +3141,7 @@ function drawOrganicLineAngle(g, heavyCount) {
   pts.forEach((p, i) => {
     if (!labels[i]) return;
     const col = ATOM_HEX[p.el] || '#e2e8f0';
-    svg += `<text x="${p.sx.toFixed(1)}" y="${(p.sy + 5).toFixed(1)}" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="15" font-weight="800" fill="${col}">${labels[i]}</text>`;
+    svg += `<text x="${p.sx.toFixed(1)}" y="${(p.sy + 6).toFixed(1)}" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="17" font-weight="800" fill="${col}" stroke="#061120" stroke-width="4" paint-order="stroke">${labels[i]}</text>`;
   });
   svg += '</svg>';
   box.innerHTML = svg;
@@ -2388,6 +3234,8 @@ function showOrganic() {
   $('orgFormulaVal').textContent = uniSub(formula);
   $('orgStructuralVal').textContent = organicExpanded(family, n);
   $('orgFuncGroupVal').textContent = ORG_FAMILIES[family].func;
+  $('orgGeneralFormulaVal').textContent = ORG_FAMILIES[family].general;
+  $('orgNamePatternVal').textContent = ORG_FAMILIES[family].pattern;
   $('orgIupacNewVal').textContent = `${family === 'ether' || family === 'ester' ? names.newFa || names.fa : names.fa} (${family === 'ether' || family === 'ester' ? names.newEn || names.en : names.en})`;
   $('orgIupacOldVal').textContent = names.old || '—';
   $('orgPropertiesVal').textContent = props.props;
@@ -2794,8 +3642,8 @@ function buildStoichSteps() {
     }
   } else if (s.knownUnit === 'particles') {
     addStep('تبدیل تعداد ذرات به مول',
-      'تعداد ذرات را بر عدد آووگادرو (6.02 × 10²³) تقسیم می‌کنیم.',
-      '1 mol ماده', '6.02 × 10²³ ذره', 1 / AVOGADRO);
+      'تعداد ذرات را بر عدد آووگادرو (6.022 × 10²³) تقسیم می‌کنیم.',
+      '1 mol ماده', '6.022 × 10²³ ذره', 1 / AVOGADRO);
   }
 
   // 3) mole ratio from balanced coefficients
@@ -2825,8 +3673,8 @@ function buildStoichSteps() {
     }
   } else if (s.unknownUnit === 'particles') {
     addStep('تبدیل مول به تعداد ذرات',
-      'مول ماده مجهول را در عدد آووگادرو (6.02 × 10²³) ضرب می‌کنیم.',
-      '6.02 × 10²³ ذره', '1 mol ماده', AVOGADRO);
+      'مول ماده مجهول را در عدد آووگادرو (6.022 × 10²³) ضرب می‌کنیم.',
+      '6.022 × 10²³ ذره', '1 mol ماده', AVOGADRO);
   }
 
   // 5) purity (output is the impure material)
@@ -2901,7 +3749,7 @@ function refreshStoich({ resetShown = true } = {}) {
   if (calc.unknown.f !== calc.known.f) massSub += ` • M(${calc.unknown.f}) = ${fmtNum(calc.uM, 2)} g/mol`;
   $('stageMassSub').textContent = massSub;
   $('stageMolesSub').textContent = `نسبت ضرایب: ${toFa(calc.known.coeff)} : ${toFa(calc.unknown.coeff)}`;
-  $('stageParticlesSub').innerHTML = 'N<sub>A</sub> = 6.02 × 10²³';
+  $('stageParticlesSub').innerHTML = 'N<sub>A</sub> = 6.022 × 10²³';
   $('stoichStageStatus').textContent = `تبدیل ${UNIT_FA[s.knownUnit]} به ${UNIT_FA[s.unknownUnit]} — ماده معلوم: ${calc.known.f} (${calc.known.name}) ← ماده مجهول: ${calc.unknown.f} (${calc.unknown.name})`;
   renderStoichChain();
 }
@@ -3101,7 +3949,7 @@ function showPeriodicDetail(el) {
         <span>جرم اتمی میانگین: <strong>${fmtNum(el.mass, 3)} u</strong></span>
         <span>دوره: <strong>${el.period}</strong></span>
         <span>گروه: <strong>${el.group}</strong></span>
-        <span>الکترون ظرفیت: <strong>${el.valence}</strong></span>
+        <span>الکترون ظرفیت: <strong>${el.valence}${el.valenceApprox ? ' (تقریبی/نمایشی)' : ''}</strong></span>
         <span>دسته: <strong>${el.block}-block</strong></span>
       </div>
     </div>
@@ -3120,11 +3968,12 @@ function showPeriodicDetail(el) {
       </div>
       <div class="top-detail-metrics" style="grid-template-columns:1fr">
         <span>دوره / گروه: <strong>${el.period} / ${el.group}</strong></span>
-        <span>الکترون‌های ظرفیت: <strong>${el.valence}</strong></span>
+        <span>الکترون‌های ظرفیت${el.valenceApprox ? ' (تقریبی/نمایشی)' : ''}: <strong>${el.valence}</strong></span>
         <span>جرم اتمی: <strong>${fmtNum(el.mass, 3)} u</strong></span>
         <span style="grid-column:1/-1">آرایش: <span dir="ltr" style="color:#7dd3fc">${cfgFull}</span></span>
       </div>
-    </div>`;
+    </div>
+    ${el.valenceApprox ? '<div class="muted-text" style="margin-top:0.3rem;text-align:center;font-size:0.68rem">برای عناصر واسطه (بلوک d) و سری لانتانید/اکتینید این نمایش الکترون-نقطه‌ای تقریبی/نمایشی است؛ تعداد دقیق الکترون‌های ظرفیت از آرایش الکترونی بالا به دست می‌آید.</div>' : ''}`;
 
   const detailIons = $('periodicDetailIons');
   let ionRows = '';
@@ -3149,9 +3998,11 @@ function showPeriodicDetail(el) {
   detailIons.innerHTML = `
     <div class="top-detail-header">
       <strong style="font-size:0.9rem;color:#38e8ff">${el.fa} — ${el.sym}</strong>
-      <span class="badge">بار یون و آرایش گاز نجیب</span>
+      <span class="badge">بار یون تک‌اتمی، عدد اکسایش و آرایش گاز نجیب</span>
     </div>
-    <div style="display:flex;flex-direction:column;gap:0.25rem;overflow-y:auto;max-height:150px;padding-left:0.1rem">${ionRows}</div>`;
+    <div style="font-size:0.66rem;color:#94a3b8;margin-bottom:0.2rem">فهرست زیر <strong>بار یون تک‌اتمی متداول</strong> (تعداد الکترون جابه‌جاشده در تشکیل یون) را نشان می‌دهد؛ با <strong>عدد اکسایش</strong> یکی نیست.</div>
+    <div style="display:flex;flex-direction:column;gap:0.25rem;overflow-y:auto;max-height:150px;padding-left:0.1rem">${ionRows}</div>
+    <div style="margin-top:0.3rem;font-size:0.68rem;color:#fde68a">عددهای اکسایش متداول (متفاوت از بار یون): <strong dir="ltr">${(OX_STATES[el.sym] || []).length ? OX_STATES[el.sym].map((v) => (v > 0 ? '+' : v < 0 ? '−' : '') + v).join(', ') : '—'}</strong></div>`;
 }
 
 function selectPeriodicElement(z) {
@@ -3228,6 +4079,14 @@ function onTabShown(tab) {
       moduleInits[tab]();
     } catch (err) {
       console.error('Module init failed for', tab, err);
+    }
+  } else {
+    // the scene of this tab was released when the tab was hidden; build it again
+    if (tab === 'atom-model' && !(atomState.ctx && atomState.ctx.rig)) {
+      try { buildAtomScene(); } catch (err) { console.error('Atom scene rebuild failed', err); }
+    }
+    if (tab === 'ion-lattice' && latticeState.stage === 'lattice' && !latticeState.rig && IONIC_COMPOUNDS[latticeState.compoundIdx]) {
+      try { buildLatticeScene(); } catch (err) { console.error('Lattice scene rebuild failed', err); }
     }
   }
   setTimeout(resizeAllRigs, 80);
