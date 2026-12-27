@@ -3864,7 +3864,18 @@ const periodicState = { query: '', selectedZ: null };
 const periodicCells = new Map(); // z -> [cells]
 
 function edotHtml(sym, ve, large = false) {
-  const t = Math.min(ve, 2), r = Math.min(Math.max(ve - 2, 0), 2), b = Math.min(Math.max(ve - 4, 0), 2), l = Math.min(Math.max(ve - 6, 0), 2);
+  // Standard Lewis (electron-dot) rule: the first four valence electrons go
+  // singly on the right, left, top and bottom sides; the 5th to 8th electrons
+  // pair up on the top, bottom, right and left sides, in that order.
+  const n = Math.max(0, Math.min(8, Math.round(Number(ve) || 0)));
+  const isHelium = sym === 'He' && n === 2;
+  const single = [n >= 1, n >= 2, n >= 3, n >= 4]; // right, left, top, bottom
+  const paired = [n >= 5, n >= 6, n >= 7, n >= 8]; // top, bottom, right, left
+  // Helium (1s²) is a duet complete shell: both electrons stay paired on one side.
+  const r = isHelium ? 0 : (single[0] ? 1 : 0) + (paired[2] ? 1 : 0);
+  const l = isHelium ? 0 : (single[1] ? 1 : 0) + (paired[3] ? 1 : 0);
+  const t = isHelium ? 2 : (single[2] ? 1 : 0) + (paired[0] ? 1 : 0);
+  const b = isHelium ? 0 : (single[3] ? 1 : 0) + (paired[1] ? 1 : 0);
   const pips = (n) => '<span class="edot-pip"></span>'.repeat(n);
   return `<span class="edot-grid-box${large ? ' large' : ''}" dir="ltr">
     <span class="edot-side-top">${pips(t)}</span>
